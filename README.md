@@ -2,7 +2,7 @@
 
 Reconcile SAP invoices with Tally vouchers and bank transactions, then review monthly financial figures in a browser. Each match has a reason and confidence score. The optional rule engine turns a written policy into a reusable decision table for categorizing and flagging records.
 
-[Quick start](#quick-start) · [Try synthetic data](#try-synthetic-data) · [Run tests](#run-tests) · [Change the rules](#change-the-rules) · [Modify the code](#modify-the-code) · [Database design](docs/design.md)
+[Quick start](#quick-start) · [Try synthetic data](#try-synthetic-data) · [Run tests](#run-tests) · [Change the rules](#change-the-rules) · [Test OpenAI and Gemini](#test-openai-and-gemini) · [Modify the code](#modify-the-code) · [Database design](docs/design.md)
 
 ## Quick start
 
@@ -158,18 +158,68 @@ cp "$plan" output/review/custom.json
 
 Edit `custom.json` and rerun the last command to try an exact change without an API call. For example, a flag entry `["large", ["amount", "ge", 500000]]` includes ₹5,00,000. Change `ge` to `gt` to exclude that boundary. Compare the two `standard_records.csv` files. Use either `--rules` or `--plan` per run.
 
-### Free-form policy with OpenAI or Gemini
+### Test OpenAI and Gemini
 
-Use an approved policy and an API key with available quota. Only the policy text and compiler instructions go to the selected provider. Financial rows stay local. Never put secrets or private transactions in a policy, commit a key or share generated financial reports publicly. Live calls can incur charges.
+Run these commands from the repository root in a terminal on macOS, Linux or WSL. Python 3.9+ is enough. You can test either provider independently. No assignment files or edits to Python code are needed.
 
-Set the key through your terminal or secret manager. The CLI reads exported environment variables and does not automatically load `.env`.
+**First, check both integrations without a key.** This uses simulated HTTP responses for three policies per provider and tests missing keys, timeouts and quota errors. It uses no API credit.
 
-| Provider | Set in the shell | Required secret | Optional model override |
-| --- | --- | --- | --- |
-| OpenAI | `export MIS_PROVIDER=openai` | `OPENAI_API_KEY` | `OPENAI_MODEL` (default `gpt-4.1-mini`) |
-| Gemini | `export MIS_PROVIDER=gemini` | `GEMINI_API_KEY` | `GEMINI_MODEL` (default `gemini-3.1-flash-lite`) |
+```sh
+python3 -m unittest discover -s tests -p 'test_provider_scenarios.py' -v
+```
 
-With credentials exported, `python3 scripts/test_live.py` sends three synthetic policies to the selected provider, checks expected fields and exits nonzero on a mismatch. Each invocation starts with an empty temporary cache and checks that local replay is identical. A successful run uses three provider calls. A missing key stops the checker. The simulated scenarios in the test suite use no quota. Choose one provider before running the following example. Without an OpenAI key, the default OpenAI path falls back to the limited local parser. Gemini requires its key. Use `--offline` to disable network calls.
+**For live tests**, create your own key for the provider you want to try. You need internet access, model access and available API quota. Each successful block makes three requests, which may incur charges. Running both makes six. Only synthetic policy text and compiler instructions are sent. The synthetic transactions stay local.
+
+Paste a block into your terminal, then enter the key at the hidden prompt. The parentheses scope the key to that block. Keep keys out of source files, screenshots, shell history and commits. The CLI reads exported environment variables and does not load `.env` automatically.
+
+#### OpenAI
+
+Create a project key on the [OpenAI API keys page](https://platform.openai.com/api-keys).
+
+```sh
+(
+  export MIS_PROVIDER=openai
+  OPENAI_API_KEY=$(python3 -c 'from getpass import getpass; print(getpass("OpenAI API key: "))') || exit 1
+  export OPENAI_API_KEY
+  python3 scripts/test_live.py
+)
+```
+
+#### Gemini
+
+Create a key in [Google AI Studio](https://aistudio.google.com/api-keys).
+
+```sh
+(
+  export MIS_PROVIDER=gemini
+  GEMINI_API_KEY=$(python3 -c 'from getpass import getpass; print(getpass("Gemini API key: "))') || exit 1
+  export GEMINI_API_KEY
+  python3 scripts/test_live.py
+)
+```
+
+#### Check the result
+
+Each live run starts with an empty temporary cache. A successful run prints all three lines and exits with status zero.
+
+```text
+Case 1 passed
+Case 2 passed
+Case 3 passed
+```
+
+The cases check category overrides and gross amounts, net amounts with custom references and a strict threshold, then multiple flags on one record. Each case also checks that local replay gives identical results. A mismatch identifies the case, record and field. A missing key stops the live checker.
+
+| Provider | Selector | Key variable | Optional model variable | Code default |
+| --- | --- | --- | --- | --- |
+| OpenAI | `MIS_PROVIDER=openai` | `OPENAI_API_KEY` | `OPENAI_MODEL` | `gpt-4.1-mini` |
+| Gemini | `MIS_PROVIDER=gemini` | `GEMINI_API_KEY` | `GEMINI_MODEL` | `gemini-3.1-flash-lite` |
+
+If your project uses a different model, export the corresponding model variable inside the block before running the test. For HTTP 401 or 403, check the key, project and model permissions. For HTTP 429, check rate limits and quota. For a connection failure, check internet access and DNS. The [compiler](src/zenalyst_mis/rules/compiler.py) selects the provider and model. The [live checker](scripts/test_live.py) contains the expected results.
+
+#### Apply a policy to your own input
+
+Set `MIS_INPUT` as described in Quick start. To reuse the hidden prompt, replace the line `python3 scripts/test_live.py` inside either block with the commands below. Alternatively, export the selector and key through your secret manager before running them. Only use policy text approved for the selected provider. The normal CLI can fall back to the limited local parser without an OpenAI key. Gemini requires its key. Use `--offline` for the numbered template.
 
 ```sh
 mkdir -p output/policy
