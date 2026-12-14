@@ -28,7 +28,7 @@ def infer_rates(sap, tally):
         index[i.party].append(i)
     for v in tally:
         for i in index[v.party]:
-            if i.party == v.party and i.date <= v.date:
+            if i.amount * v.amount > 0 and i.date <= v.date:
                 for rate in (0, 10, 100, 200, 500, 1000):
                     if net_cash(i, rate) == abs(v.amount):
                         evidence[i.party][rate] += 1
@@ -39,7 +39,7 @@ def infer_rates(sap, tally):
             refs = [
                 i
                 for i in index[v.party]
-                if i.party == v.party and i.date <= v.date and mentions(i, v)
+                if i.amount * v.amount > 0 and i.date <= v.date and mentions(i, v)
             ]
             if len(refs) == 1:
                 totals[refs[0]] += abs(v.amount)
@@ -77,7 +77,8 @@ class Settlement(dict):
 
 def reconcile(sap, tally, bank, approvals=None):
     approvals = approvals or {}
-    tally = sorted(tally, key=lambda x: x.date)
+    sap = sorted(sap, key=lambda x: (x.date, x.id))
+    tally = sorted(tally, key=lambda x: (x.date, x.id))
     bank = sorted(bank, key=lambda x: (x.date, x.id))
     by_party = defaultdict(list)
     for i in sap:
@@ -111,7 +112,7 @@ def reconcile(sap, tally, bank, approvals=None):
     seen = {}
     active = []
     for v in tally:
-        key = v.name, v.amount, v.text
+        key = v.party, v.name, v.amount, v.text
         if key in seen and gap(v, seen[key]) <= 2:
             flag(v, "duplicate", "Check duplicate of " + seen[key].id)
         else:
@@ -187,7 +188,7 @@ def reconcile(sap, tally, bank, approvals=None):
 
     def strength(v, b):
         cheque = re.search(r"(?:CHQ|CHEQUE)\s*(?:NO[. ]*)?(\d+)", v.text.upper())
-        if cheque and cheque[1] in b.text:
+        if cheque and cheque[1] in re.findall(r"\d+", b.text):
             return 3
         if any(mentions(i, v) and mentions(i, b) for i in by_party[v.party]):
             return 2
@@ -213,6 +214,28 @@ def reconcile(sap, tally, bank, approvals=None):
             if len(bs) != 1:
                 raise ValueError("Invalid or stale bank approval " + v.id)
             clear([v], bs[0])
+
+    def resolve_groups(proposals, reason):
+        uses = Counter(row for group, line in proposals for row in (*group, line))
+        reviewed = set()
+        for group, line in proposals:
+            if any(uses[row] > 1 for row in (*group, line)):
+                for v in group:
+                    if (v, line) not in reviewed:
+                        review(v, line, reason)
+                        reviewed.add((v, line))
+                    available.discard(v)
+                pending.discard(line)
+                continue
+            diff = sum(v.amount for v in group) - line.amount
+            if len(group) > 1 and diff:
+                flag(
+                    group[0],
+                    "amount_mismatch",
+                    f"Combined receipts exceed bank {line.id} by {diff / 100:.2f}. Check charges.",
+                )
+            clear(group, line)
+
     for mode in ("single", "batch", "difference"):
         if mode != "batch":
             edges = []
@@ -247,6 +270,8 @@ def reconcile(sap, tally, bank, approvals=None):
                         available.discard(v)
                         pending.discard(b)
             continue
+        # Collect all candidate groups before consuming either side.
+        proposals = []
         for b in bank:
             if b not in pending or b.kind == "charges":
                 continue
@@ -281,29 +306,17 @@ def reconcile(sap, tally, bank, approvals=None):
                         if g[0].date == g[1].date
                         and 0 < sum(x.amount for x in g) - b.amount <= 5000
                     ]
-                    if len(groups) == 1:
-                        flag(
-                            groups[0][0],
-                            "amount_mismatch",
-                            f"Combined receipts exceed bank {b.id} by {(sum(x.amount for x in groups[0]) - b.amount) / 100:.2f}. Check charges.",
-                        )
-                if len(groups) == 1:
-                    clear(groups[0], b)
-                elif len(groups) > 1:
-                    for v in sorted(set().union(*groups), key=lambda x: x.id):
-                        review(v, b, "Competing voucher groups")
-                        available.discard(v)
-                    pending.discard(b)
-    for b in bank:
-        if b not in pending or not b.party:
-            continue
-        reverse = [
-            v
-            for v in available
-            if v.amount == -b.amount and gap(v, b) <= 3 and v.party == b.party
-        ]
-        if len(reverse) == 1:
-            clear(reverse, b)
+                proposals.extend((g, b) for g in groups)
+        resolve_groups(proposals, "Competing voucher groups")
+
+    reversals = [
+        ((v,), b)
+        for b in bank
+        if b in pending and b.party
+        for v in blocks[b.party, b.kind]
+        if v in available and v.amount == -b.amount and gap(v, b) <= 3
+    ]
+    resolve_groups(reversals, "Competing possible reversals")
     for b in bank:
         if b in pending:
             flag(b, "unmatched", "Check missing book entry for " + b.text)
@@ -349,14 +362,21 @@ def reconcile(sap, tally, bank, approvals=None):
         found = [
             i
             for i in by_party[a.party]
-            if i.date <= a.date and i.due == budget[a] + budget[b]
+            if i.date <= a.date
+            and i.amount * a.amount > 0
+            and i.amount * b.amount > 0
+            and i.due == budget[a] + budget[b]
         ]
         if len(found) == 1 and found[0] not in inferred.values():
             inferred[a] = inferred[b] = found[0]
 
     for v in tuple(budget):
         target = budget[v]
-        pool = [i for i in by_party[v.party] if i.date <= v.date and remaining[i] > 0]
+        pool = [
+            i
+            for i in by_party[v.party]
+            if i.amount * v.amount > 0 and i.date <= v.date and remaining[i] > 0
+        ]
         refs = [i for i in pool if mentions(i, v)]
         if v in inferred and inferred[v] in pool:
             refs = [inferred[v]]

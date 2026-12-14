@@ -128,3 +128,114 @@ class Finance(unittest.TestCase):
 
     def test_empty(self):
         self.assertEqual(run_case([], [], [])[2], {})
+
+    def test_all_withholding_rates_and_directions(self):
+        for sign in (1, -1):
+            for rate, cash in [
+                (0, 118000),
+                (10, 117900),
+                (100, 117000),
+                (200, 116000),
+                (500, 113000),
+                (1000, 108000),
+            ]:
+                with self.subTest(sign=sign, basis_points=rate):
+                    i, v = invoice(sign=sign), voucher(1, sign * cash)
+                    links, errors, paid = reconcile(
+                        [i], [v], [bank(amount=sign * cash)]
+                    )
+                    self.assertEqual(i.due, cash)
+                    self.assertEqual(paid.allocations[i, v], cash)
+                    self.assertEqual(paid.remaining[i], 0)
+                    self.assertFalse(errors)
+                    self.assertEqual([x[3] for x in links], [1.0, 1.0])
+
+    def test_half_rupee_rounding(self):
+        from zenalyst_mis.reconciliation import net_cash
+
+        for net, withheld in [
+            (102499, 2000),
+            (102500, 2000),
+            (102501, 2100),
+            (107500, 2200),
+        ]:
+            i = invoice()
+            i.net = net
+            self.assertEqual(net_cash(i, 200), i.amount - withheld)
+
+    def test_wrong_sign_cannot_pay_invoice(self):
+        i, v = invoice(), voucher(1, -118000)
+        _, _, paid = reconcile([i], [v], [])
+        self.assertNotIn(i, paid)
+        self.assertEqual(i.due, 116000)
+        self.assertEqual(paid.unapplied[v], 118000)
+
+    def test_reversal_score_and_competition(self):
+        v, a, b = voucher(1), bank(1, -116000), bank(2, -116000)
+        links, errors, _ = reconcile([invoice()], [v], [a])
+        self.assertEqual(links[0][2:4], ("fuzzy", 0.65))
+        self.assertEqual(errors[0][2], "amount_mismatch")
+        for lines in ([a, b], [b, a]):
+            links, _, _ = reconcile([invoice()], [v], lines)
+            self.assertEqual(
+                [x[2] for x in links if x[1].source == "bank"], ["review"] * 2
+            )
+
+    def test_cheque_partial_digits_not_proof(self):
+        a, b = bank(), bank(2)
+        a.text = "CHQ PAID-123456"
+        links, _, _ = reconcile([], [voucher(1, text="CHQ NO 12345")], [a, b])
+        self.assertEqual([x[2] for x in links], ["review"] * 2)
+
+    def test_same_day_duplicate_order(self):
+        a, b = voucher(1), voucher(2)
+        b.date = a.date
+        for rows in ([a, b], [b, a]):
+            _, errors, _ = reconcile([invoice()], rows, [bank()])
+            self.assertEqual([e[1] for e in errors if e[2] == "duplicate"], ["V2"])
+
+    def test_competing_group_deposits(self):
+        a, b = voucher(1, 40000), voucher(2, 76000)
+        b.date = a.date
+        links, _, _ = reconcile([], [a, b], [bank(), bank(2)])
+        self.assertEqual([x[2] for x in links], ["review"] * 4)
+
+    def test_missing_or_mistyped_reference(self):
+        for text in ("Receipt", "Inv 999"):
+            links, _, _ = reconcile([invoice()], [voucher(1, text=text)], [bank()])
+            self.assertEqual(links[-1][2:4], ("fuzzy", 0.85))
+            self.assertTrue(links[-1][4])
+
+    def test_separate_references_allow_repeated_amounts(self):
+        lines = [bank(1), bank(2)]
+        lines[0].text, lines[1].text = "INV-1", "INV-2"
+        links, errors, paid = reconcile(
+            [invoice(), invoice(2)], [voucher(1), voucher(2, text="Inv 2")], lines
+        )
+        self.assertFalse(errors)
+        self.assertEqual(len(paid), 2)
+        self.assertEqual(
+            [(a.id, b.id) for a, b, *_ in links if b.source == "bank"],
+            [("V1", "B1"), ("V2", "B2")],
+        )
+
+    def test_charge_journal_and_interest(self):
+        fee, interest = voucher(1, -3000), voucher(2, 4000)
+        a, b, c = bank(1, -1000), bank(2, -2000), bank(3, 4000)
+        for row in [fee, interest, a, b, c]:
+            row.party = ""
+            row.kind = "charges" if row.amount < 0 else "interest"
+        links, errors, _ = reconcile([], [fee, interest], [a, b, c])
+        self.assertFalse(errors)
+        self.assertEqual(
+            {y.id: score for x, y, k, score, r in links},
+            {"B1": 0.8, "B2": 0.8, "B3": 1.0},
+        )
+
+    def test_misposted_receipt_leaves_vendor_open(self):
+        i, v, b = invoice(sign=-1), voucher(1, 117900), bank(1, -117900)
+        links, errors, m = run_case([i], [v], [b])
+        self.assertEqual(m["2026-10"]["payables_outstanding"], 1180)
+        self.assertEqual(len(links), 1)
+        self.assertEqual(links[0][3], 0.65)
+        self.assertEqual([x[2] for x in errors], ["amount_mismatch"])

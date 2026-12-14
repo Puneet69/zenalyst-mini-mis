@@ -8,7 +8,7 @@ Run the README commands with the supplied input and bonus folders. The GitHub te
 | --- | --- |
 | Baseline failures | Equal invoice totals, competing bank lines, three receipts, missing bank history and an invoice-only period each failed before the changes. All five regression cases now pass. |
 | July | 591 pairs with matching confidence and type, 5 exception classifications, all MIS values and 874 standardized records agree with the supplied answers. |
-| Three supplied months | 2,945 source rows, 1,831 links and 18 exceptions. The book-to-bank residual is zero in each month. |
+| Three supplied months | 2,945 source rows, 1,830 links and 18 exceptions. The book-to-bank residual is zero in each month. |
 | Data safety | Validation rejects conflicting IDs, invalid dates and malformed amounts. Re-import, correction, review fingerprint and rollback checks pass. |
 | Policy | Numbered policy, edited policy, reviewed JSON, provider request mocks, cache reuse, malformed responses, conflicting instructions and multi-flag conditions are covered. |
 | UI | Simulated document tests verify counts, navigation, searching, pagination, drill-down and export generation. CI exercises Chromium and WebKit on synthetic inputs. |

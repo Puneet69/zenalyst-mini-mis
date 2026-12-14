@@ -24,7 +24,7 @@ export MIS_INPUT="$HOME/Downloads/Zenalyst_MIS_Assignment_Data"
 
 Open `output/core/dashboard.html` in a browser. On macOS run `open output/core/dashboard.html`. On Linux use `xdg-open output/core/dashboard.html`. Select a month to see its figures, top vendors and exceptions. The trend shows all months. No web server is required.
 
-For the supplied July–September pack, the run reports **1,179 invoices, 785 vouchers, 981 bank lines, 1,831 links and 18 exceptions**. Counts change with new input. For October, pass the complete extended pack including prior open invoices to the same command and use a fresh output directory.
+For the supplied July–September pack, the run reports **1,179 invoices, 785 vouchers, 981 bank lines, 1,830 links and 18 exceptions**. Counts change with new input. For October, pass the complete extended pack including prior open invoices to the same command and use a fresh output directory.
 
 ## Try synthetic data
 
@@ -185,9 +185,9 @@ The compiler caches plans by compiler version, provider, model and policy conten
 ## How reconciliation works
 
 1. **Normalize.** Parse source-specific dates and amounts, store signed integer paise, and resolve party names using normalized prefixes and string similarity. Recognize operating entries such as payroll and charges separately.
-2. **Identify duplicates and TDS.** Exclude the later identical voucher within two days. Infer the most frequent supported TDS rate per party from observed settlements. Round withholding to whole rupees using ties to even. Defaults are 2% for sales and 0.1% for purchases where evidence is missing.
-3. **Link the bank book.** Match monthly charge journals and individual signed amounts within ten days. Prioritize cheques and corroborated invoice references. Competing equally strong single links enter review. Within four days try full same-day totals and subsets of up to four when the daily pool has at most 35 entries. Check small differences and reversed entries. A shared deduction is attributed to the first voucher for review.
-4. **Allocate invoices.** Accumulate referenced instalments across months. Use uniquely balancing pairs for missing partial references. Match explicit reference groups or search combinations of up to four eligible same-party invoices after TDS. Above 60 candidates, restrict the inference search to single totals. Ambiguous allocations require review. Unpaid invoices alone are not exceptions.
+2. **Identify duplicates and TDS.** Exclude the later identical voucher within two days, breaking same-day ties by voucher ID. Infer the most frequent supported TDS rate per party from observed settlements. Round withholding to whole rupees using ties to even. Defaults are 2% for sales and 0.1% for purchases where evidence is missing.
+3. **Link the bank book.** Match monthly charge journals and individual signed amounts within ten days. Prioritize cheques and corroborated invoice references. Competing equally strong single links enter review. Within four days try full same-day totals and subsets of up to four when the daily pool has at most 35 entries. Check small differences and reversed entries. Competing groups and reversals go to review. Cheque evidence requires a complete number. A shared deduction is attributed to the first voucher for review.
+4. **Allocate invoices.** Accumulate referenced instalments across months. Only vouchers in the invoice’s direction can support TDS inference or reduce its balance. Opposite-sign bank evidence can flag a possible reversal, but correcting a misposted voucher requires a source update. Use uniquely balancing pairs for missing partial references. Match explicit reference groups or search combinations of up to four eligible same-party invoices after TDS. Above 60 candidates, restrict the inference search to single totals. Ambiguous allocations require review. Unpaid invoices alone are not exceptions.
 5. **Calculate month end.** Use net sales and purchases by posting date, cash by bank date, and full gross outstanding until the last settling voucher. Rank vendors by net purchases. Count unlinked bank lines for that month and sum their absolute amounts. Later data may resolve pending clearances.
 
 ### Confidence conventions
