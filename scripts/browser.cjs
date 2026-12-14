@@ -104,6 +104,15 @@ async function run(engine,record){
  await nav.first().click();
  await page.locator('header').scrollIntoViewIfNeeded();
  await pause(1600);
+ if(record){
+   const tests=['scripts/verify.py','output/browser'];
+   const checks=execFileSync('python3',tests,{encoding:'utf8'});
+   const ui=execFileSync('node',['scripts/check-dashboard.cjs','output/browser'],{encoding:'utf8'});
+   await page.setContent('<body style="background:#102d40;color:white;padding:90px;font:27px system-ui"><small style="color:#50dbbe">SYNTHETIC DEMONSTRATION · FINAL CHECKS</small><h1>Checking the exported reports</h1><pre style="font-size:21px;white-space:pre-wrap" id="results"></pre></body>');
+   await page.locator('#results').evaluate((el,text)=>el.textContent=text,
+     '$ python3 scripts/verify.py output/browser\n'+checks+'\n$ node scripts/check-dashboard.cjs output/browser\n'+ui);
+   await pause(5600);
+ }
  assert.deepEqual(errors,[]);
  await ctx.close();
  console.log(engine.name(),'Passed dashboard checks')

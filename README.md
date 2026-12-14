@@ -15,6 +15,8 @@ python3 -c 'import sys, sqlite3; print(sys.version, sqlite3.sqlite_version)'
 ./run --help
 ```
 
+If you received the project as a ZIP, extract it and open the directory containing `run` and `README.md`. Skip the clone step. If extraction removed executable permissions, use `sh run` in place of `./run`.
+
 Run commands from the repository root. The assignment data and answer keys are distributed separately. If you have the supplied data pack, set the path to the directory containing the three CSVs. Adjust the example path for your machine.
 
 ```sh
@@ -108,6 +110,9 @@ Run the first command only with a decisions file exported from the same input. U
 The import rejects stale decision fingerprints. Existing decisions remain in history. Recheck decisions when inputs change. Each update merges rows by source ID, then recomputes dependent links. Use a full snapshot for deletions. Keep one writer per directory.
 
 ## Run tests
+
+**Optional developer tools** — With uv and Python 3.12+, run `uv sync --locked` to install the development environment. Run `uv run scripts/explore_data.py "$MIS_INPUT"` to inspect missing fields and duplicate counts locally, or `uv run ruff format --check scripts/explore_data.py` to check formatting. These tools are optional for the standard-library CLI.
+
 
 **Without the assignment pack** — run the rule-engine tests. These use simulated provider responses and require no API credit. Use a clean shell or unset the provider override before running the suite.
 

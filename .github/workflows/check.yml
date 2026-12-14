@@ -37,6 +37,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y ffmpeg
           ffmpeg -loglevel error -i output/video/*.webm -c:v libx264 -pix_fmt yuv420p -movflags +faststart output/Puneet-Gupta-MIS.mp4
+          ffmpeg -v error -xerror -i output/Puneet-Gupta-MIS.mp4 -f null -
+          test -z "$(ffprobe -v error -select_streams a -show_entries stream=index -of csv=p=0 output/Puneet-Gupta-MIS.mp4)"
           duration=$(ffprobe -v error -show_entries format=duration -of csv=p=0 output/Puneet-Gupta-MIS.mp4)
           echo "Recording duration $duration seconds"
           awk -v d="$duration" 'BEGIN {exit !(d>15 && d<300)}'

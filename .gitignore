@@ -1,14 +1,7 @@
-# Python-generated files
-__pycache__/
-*.py[oc]
+# Python
 build/
 dist/
 wheels/
-*.egg-info
-
-# Virtual environments
-.venv
-# Python
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -28,9 +21,17 @@ venv/
 *.sqlite
 *.sqlite3
 *.db-*
+*.sqlite-*
 
 # Confidential data
 data/
+answer_key_july/
+sap_invoices.csv
+tally_vouchers.csv
+bank_statement.csv
+opening_balances.json
+expected_july_standard_records.csv
+rules_sample.md
 output/
 *.zip
 
