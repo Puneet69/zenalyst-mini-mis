@@ -142,7 +142,7 @@ def enforce_policy(text, plan):
         raise ValueError("Multiple universal category mappings require review")
     a, x, b, y = clauses[0]
     if a.lower() == b.lower() or re.search(
-        r"\b(except|unless|when|if|but|otherwise)\b", x + " " + y, re.I
+        r"\b(except|unless|when|if|but|otherwise)\b", x + " " + y, re.IGNORECASE
     ):
         raise ValueError("Ambiguous direction mapping requires review")
     labels = {

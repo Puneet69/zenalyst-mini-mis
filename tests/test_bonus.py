@@ -53,7 +53,7 @@ class Rules(unittest.TestCase):
             "ABC/786/26-27",
         )
 
-    @patch.dict(os.environ, {"OPENAI_API_KEY": "mock"})
+    @patch.dict(os.environ, {"OPENAI_API_KEY": "mock", "MIS_PROVIDER": "openai"})
     @patch("urllib.request.urlopen")
     def test_model_compile_cache_and_change(self, send):
         response = send.return_value.__enter__.return_value
@@ -110,3 +110,34 @@ class Rules(unittest.TestCase):
     def test_offline_cannot_guess_free_form(self):
         with self.assertRaises(ValueError):
             compile_rules(self.file, self.out, True)
+
+    def test_multi_flags_and_date(self):
+        plan = decision()
+        plan["flags"].extend(
+            [
+                ["october", ["txn_date", "starts", "2026-10"]],
+                ["small", ["amount", "lt", 500000]],
+                ["first", ["all", ["day", "eq", 1], ["not", ["cheque", "eq", True]]]],
+            ]
+        )
+        path = self.out / "custom.json"
+        path.write_text(json.dumps(plan))
+        self.assertEqual(
+            standardize([self.vendor], [], [], None, self.out, reviewed=path)[0][-1],
+            "first;october;priority",
+        )
+
+    @patch.dict(os.environ, {"MIS_PROVIDER": "openai", "OPENAI_API_KEY": "mock"})
+    @patch("urllib.request.urlopen")
+    def test_provider_failures(self, send):
+        from urllib.error import HTTPError
+
+        for error in [TimeoutError(), HTTPError("", 429, "", {}, None)]:
+            send.side_effect = error
+            with self.assertRaises((TimeoutError, ValueError)):
+                compile_rules(self.file, self.out)
+        send.side_effect = None
+        send.return_value.__enter__.return_value.read.return_value = "invalid"
+        with self.assertRaises(ValueError):
+            compile_rules(self.file, self.out)
+        self.assertFalse(list(self.out.glob("rules-*.json")))

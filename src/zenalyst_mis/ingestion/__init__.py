@@ -8,6 +8,11 @@ from functools import lru_cache
 
 
 def cents(x):
+    x = x.strip()
+    if x and not re.fullmatch(
+        r"[+-]?(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})(?:\.\d{1,2})?", x
+    ):
+        raise ValueError("Invalid currency amount")
     return int(Decimal(x.replace(",", "") or "0") * 100)
 
 
@@ -53,6 +58,49 @@ def special(s):
     return ""
 
 
+HEADERS = {
+    "sap": "Posting Date,Document No,Document Type,Customer/Vendor ID,Customer/Vendor Name,Reference,Net Amount,GST Amount,Gross Amount,Due Date",
+    "tally": "Date,Voucher Type,Voucher No,Party Ledger,Narration,Debit,Credit",
+    "bank": "Txn Date,Value Date,Description,Ref / Cheque No,Debit,Credit,Balance,Txn ID",
+}
+FILES = {
+    "sap": "sap_invoices.csv",
+    "tally": "tally_vouchers.csv",
+    "bank": "bank_statement.csv",
+}
+
+
+def checked(reader, source):
+    if reader.fieldnames != HEADERS[source].split(","):
+        raise ValueError(f"{FILES[source]}: invalid headers or order")
+    for raw in reader:
+        try:
+            v = list(raw.values())
+            if None in raw or None in v:
+                raise ValueError("Column count mismatch")
+            if source == "sap":
+                if v[2] not in ("Sales", "Purchase") or any(
+                    not value.strip() for value in (v[1], v[3], v[4], v[6], v[7], v[8])
+                ):
+                    raise ValueError("Missing invoice fields or invalid type")
+                if any(cents(x) < 0 for x in v[6:9]):
+                    raise ValueError("Negative invoice amount")
+            else:
+                debit, credit = v[5:7] if source == "tally" else v[4:6]
+                if (
+                    min(cents(debit), cents(credit)) < 0
+                    or sum(cents(x) > 0 for x in [debit, credit]) != 1
+                ):
+                    raise ValueError("Expected one positive debit or credit")
+                if source == "bank":
+                    if not v[6].strip():
+                        raise ValueError("Missing statement balance")
+                    cents(v[6])
+            yield raw
+        except ValueError as e:
+            raise ValueError(f"{FILES[source]} row {reader.line_num}: {e}") from e
+
+
 def load(folder):
     groups = []
     for source, file, fmt in [
@@ -62,15 +110,21 @@ def load(folder):
     ]:
         rows = {}
         with (folder / (file + ".csv")).open(encoding="utf-8-sig", newline="") as f:
-            for raw in csv.DictReader(f):
+            reader = csv.DictReader(f)
+            for raw in checked(reader, source):
                 v = list(raw.values())
-                date = (
-                    datetime.strptime(
-                        v[0], "%Y-%m-%d" if re.match(r"^\d{4}-", v[0]) else fmt
+                try:
+                    date = (
+                        datetime.strptime(
+                            v[0], "%Y-%m-%d" if re.match(r"^\d{4}-", v[0]) else fmt
+                        )
+                        .date()
+                        .isoformat()
                     )
-                    .date()
-                    .isoformat()
-                )
+                except ValueError as exc:
+                    raise ValueError(
+                        f"{file}.csv row {reader.line_num}: invalid date"
+                    ) from exc
                 if source == "sap":
                     x = Row(
                         source,
@@ -98,8 +152,10 @@ def load(folder):
                         cents(v[5]) - cents(v[4]),
                         raw,
                     )
-                if not x.id or (x.id in rows and rows[x.id].raw != raw):
-                    raise ValueError("Missing or conflicting ID " + x.id)
+                if not x.id.strip() or (x.id in rows and rows[x.id].raw != raw):
+                    raise ValueError(
+                        f"{file}.csv row {reader.line_num}: missing or conflicting ID {x.id}"
+                    )
                 rows[x.id] = x
         groups.append(sorted(rows.values(), key=lambda x: x.date))
     sap, tally, bank = groups

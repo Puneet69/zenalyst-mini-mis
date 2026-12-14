@@ -12,6 +12,13 @@ def rows(path):
         return list(csv.reader(f))[1:]
 
 
+@unittest.skipUnless(
+    (
+        Path(os.getenv("MIS_INPUT", "Zenalyst_MIS_Assignment_Data")) / "answer_key_july"
+    ).is_dir()
+    and Path(os.getenv("MIS_BONUS", "1_add_to_candidate_data_folder/bonus")).is_dir(),
+    "External July fixtures required",
+)
 class July(unittest.TestCase):
     def test_pack(self):
         pack = Path(os.getenv("MIS_INPUT", "Zenalyst_MIS_Assignment_Data"))
@@ -32,6 +39,12 @@ class July(unittest.TestCase):
             subprocess.run(cmd, check=True)
             before = (out / "matches.csv").read_bytes()
             subprocess.run(cmd, check=True)
+            expected = rows(key / "matches.csv")
+            scores = {
+                tuple(x[1:5]): (x[5], float(x[6])) for x in rows(out / "matches.csv")
+            }
+            for x in expected:
+                self.assertEqual(scores[tuple(x[1:5])], (x[5], float(x[6])))
             self.assertEqual(before, (out / "matches.csv").read_bytes())
             self.assertEqual(
                 json.loads((key / "mis_summary.json").read_text())["2026-07"],

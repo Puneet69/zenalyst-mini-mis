@@ -7,6 +7,8 @@ def save(path, groups, matches, errors, standard):
         db.execute("PRAGMA foreign_keys=ON")
         db.execute("BEGIN")
         for name in [
+            "allocations",
+            "unapplied",
             "matches",
             "exceptions",
             "standard",
@@ -48,7 +50,7 @@ def save(path, groups, matches, errors, standard):
                 "matches",
                 "match_id left_source left_id right_source right_id match_type confidence reason",
                 matches,
-                "left_id,right_id",
+                "left_source,left_id,right_source,right_id",
             ),
             (
                 "exceptions",
@@ -68,3 +70,74 @@ def save(path, groups, matches, errors, standard):
             db.executemany(
                 f"INSERT INTO {name} VALUES({','.join('?' for _ in fields)})", rows
             )
+
+
+def archive(
+    path, groups, settled, run, opening, meta, decisions, summary, plan, matches, errors
+):
+    import zlib
+
+    with sqlite3.connect(path) as db:
+        db.execute("PRAGMA foreign_keys=ON")
+        db.execute("BEGIN")
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS history(seq INTEGER PRIMARY KEY, run TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP, metadata TEXT, snapshot BLOB)"
+        )
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS reviews(seq INTEGER REFERENCES history(seq), source TEXT, record_id TEXT, status TEXT, note TEXT, target TEXT, PRIMARY KEY(seq,source,record_id))"
+        )
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS policies(version TEXT PRIMARY KEY, document TEXT)"
+        )
+        db.execute(
+            "CREATE TABLE allocations(invoice TEXT REFERENCES sap(id),voucher TEXT REFERENCES tally(id),paise INTEGER CHECK(paise>0),PRIMARY KEY(invoice,voucher))"
+        )
+        db.executemany(
+            "INSERT INTO allocations VALUES (?,?,?)",
+            [(i.id, v.id, a) for (i, v), a in settled.allocations.items()],
+        )
+        db.execute(
+            "CREATE TABLE unapplied(voucher TEXT PRIMARY KEY REFERENCES tally(id),paise INTEGER CHECK(paise>0))"
+        )
+        db.executemany(
+            "INSERT INTO unapplied VALUES (?,?)",
+            [(v.id, a) for v, a in settled.unapplied.items()],
+        )
+        for table, key, limit in [
+            ("sap", "invoice", "due_paise"),
+            ("tally", "voucher", "abs(signed_paise)"),
+        ]:
+            if db.execute(
+                f"SELECT 1 FROM allocations JOIN {table} ON id={key} GROUP BY id HAVING SUM(paise)>{limit}"
+            ).fetchone():
+                raise ValueError("Double allocation")
+        for side in ("left", "right"):
+            if db.execute(
+                f"SELECT 1 FROM matches m LEFT JOIN raw r ON r.id=m.{side}_id AND r.source=m.{side}_source WHERE r.id IS NULL"
+            ).fetchone():
+                raise ValueError("Orphan link")
+        if plan:
+            db.execute(
+                "INSERT OR IGNORE INTO policies VALUES (?,?)",
+                (meta["policy"], json.dumps(plan)),
+            )
+        snapshot = {
+            "raw": [[x.raw for x in g] for g in groups],
+            "opening": opening,
+            "summary": summary,
+            "matches": matches,
+            "exceptions": errors,
+        }
+        seq = db.execute(
+            "INSERT INTO history(run,metadata,snapshot) VALUES(?,?,?)",
+            (run, json.dumps(meta), zlib.compress(json.dumps(snapshot).encode())),
+        ).lastrowid
+        db.executemany(
+            "INSERT INTO reviews VALUES(?,?,?,?,?,?)", [(seq, *r) for r in decisions]
+        )
+        return [
+            [seq, ts, json.loads(m)]
+            for seq, ts, m in db.execute(
+                "SELECT seq,created,metadata FROM history ORDER BY seq DESC LIMIT 25"
+            )
+        ]

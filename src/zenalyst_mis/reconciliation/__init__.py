@@ -1,3 +1,4 @@
+import re
 from collections import Counter, defaultdict
 from datetime import date
 from decimal import Decimal
@@ -28,6 +29,21 @@ def infer_rates(sap, tally):
                 for rate in (0, 10, 100, 200, 500, 1000):
                     if net_cash(i, rate) == abs(v.amount):
                         evidence[i.party][rate] += 1
+    # Referenced instalments together may be the only evidence for a vendor's rate.
+    totals = Counter()
+    for v in tally:
+        if "part payment" in v.text.lower():
+            refs = [
+                i
+                for i in sap
+                if i.party == v.party and i.date <= v.date and mentions(i, v)
+            ]
+            if len(refs) == 1:
+                totals[refs[0]] += abs(v.amount)
+    for i, amount in totals.items():
+        for rate in (0, 10, 100, 200, 500, 1000):
+            if net_cash(i, rate) == amount:
+                evidence[i.party][rate] += 1
     for i in sap:
         rates = evidence[i.party]
         i.due = net_cash(
@@ -35,15 +51,59 @@ def infer_rates(sap, tally):
         )
 
 
-def reconcile(sap, tally, bank):
+def mentions(i, v):
+    text = v.text.upper()
+    ref = i.ref.upper()
+    if not ref:
+        return False
+    if ref.startswith("INV-"):
+        return any(
+            ref[4:] in re.findall(r"\d+", group)
+            for group in re.findall(r"\bINV[ -]*(\d+(?:,\s*\d+)*)", text)
+        )
+    return bool(re.search(r"(?<!\w)" + re.escape(ref) + r"(?!\w)", text))
+
+
+class Settlement(dict):
+    def __init__(self):
+        super().__init__()
+        self.allocations = {}
+        self.remaining = {}
+        self.unapplied = {}
+
+
+def reconcile(sap, tally, bank, approvals=None):
+    approvals = approvals or {}
+    tally = sorted(tally, key=lambda x: x.date)
+    bank = sorted(bank, key=lambda x: (x.date, x.id))
+    by_party = defaultdict(list)
+    for i in sap:
+        by_party[i.party].append(i)
     errors = {}
     links = []
 
     def flag(x, kind, note):
+        priority = {
+            "duplicate": 4,
+            "amount_mismatch": 3,
+            "needs_review": 2,
+            "unmatched": 1,
+        }
+        if x in errors and priority[errors[x][2]] >= priority[kind]:
+            return
         errors[x] = (x.source, x.id, kind, note)
 
     def link(a, b, reason, exact=False):
-        links.append((a, b, "exact" if exact else "fuzzy", 1 if exact else 0.8, reason))
+        score = 1.0 if exact else (0.85 if a.source == "sap" else 0.8)
+        if "reversal" in reason:
+            score = 0.65
+        links.append((a, b, "exact" if exact else "fuzzy", score, reason))
+
+    def review(a, b, reason):
+        links.append((a, b, "review", 0.5, reason))
+        flag(b, "needs_review", reason)
+        if a.source == "tally":
+            flag(a, "needs_review", reason)
 
     seen = {}
     active = []
@@ -72,9 +132,30 @@ def reconcile(sap, tally, bank):
                     "amount_mismatch",
                     f"Check book {v.amount / 100:.2f} against bank {b.amount / 100:.2f} ({b.id})",
                 )
-                link(v, b, "Same party and nearby date, amount differs")
+                link(
+                    v,
+                    b,
+                    (
+                        "Possible reversal"
+                        if v.amount * b.amount < 0
+                        else "Same party and nearby date"
+                    )
+                    + f", bank minus book {diff / 100:.2f}",
+                )
             else:
-                link(v, b, "Same counterparty, signed amount and date window", True)
+                link(
+                    v,
+                    b,
+                    (
+                        "Approved bank selection"
+                        if v.id in approvals
+                        else "Verified cheque"
+                        if strength(v, b) == 3
+                        else "Same counterparty and signed amount"
+                    )
+                    + f" • {gap(v, b)} days",
+                    True,
+                )
         pending.remove(b)
 
     for v in active:
@@ -92,16 +173,83 @@ def reconcile(sap, tally, bank):
                 continue
             pool.remove(extra[0])
         for b in pool:
-            link(v, b, "Monthly charge total agrees to journal", True)
+            link(v, b, "Monthly charge total agrees to journal")
             pending.remove(b)
         available.remove(v)
+    # Keep the strongest evidence on both sides. An equally strong competitor
+    # must not disappear simply because its bank line is processed later.
+    blocks = defaultdict(list)
+    for v in active:
+        blocks[v.party, v.kind].append(v)
+
+    def strength(v, b):
+        cheque = re.search(r"(?:CHQ|CHEQUE)\s*(?:NO[. ]*)?(\d+)", v.text.upper())
+        if cheque and cheque[1] in b.text:
+            return 3
+        if any(mentions(i, v) and mentions(i, b) for i in by_party[v.party]):
+            return 2
+        return 1
+
+    def compatible(v, b):
+        return (
+            v in available
+            and v.amount * b.amount > 0
+            and gap(v, b) <= 10
+            and bool(v.party or v.kind)
+        )
+
+    for v in active:
+        if v.id in approvals and v in available:
+            bs = [
+                b
+                for b in pending
+                if b.id == approvals[v.id]
+                and (b.party, b.kind) == (v.party, v.kind)
+                and compatible(v, b)
+            ]
+            if len(bs) != 1:
+                raise ValueError("Invalid or stale bank approval " + v.id)
+            clear([v], bs[0])
     for mode in ("single", "batch", "difference"):
+        if mode != "batch":
+            edges = []
+            for b in bank:
+                if b not in pending or b.kind == "charges":
+                    continue
+                for v in blocks[b.party, b.kind]:
+                    if not compatible(v, b):
+                        continue
+                    delta = abs(v.amount - b.amount)
+                    if (mode == "single" and delta == 0) or (
+                        mode == "difference"
+                        and delta <= max(10000, abs(b.amount) * 0.01)
+                    ):
+                        edges.append((strength(v, b), v, b))
+            for rank in (3, 2, 1):
+                pairs = [
+                    (v, b)
+                    for r, v, b in edges
+                    if r == rank and v in available and b in pending
+                ]
+                counts = Counter(x for pair in pairs for x in pair)
+                for v, b in pairs:
+                    if counts[v] == counts[b] == 1:
+                        clear([v], b)
+                    else:
+                        review(
+                            v,
+                            b,
+                            "Competing bank or voucher candidates with equal evidence",
+                        )
+                        available.discard(v)
+                        pending.discard(b)
+            continue
         for b in bank:
             if b not in pending or b.kind == "charges":
                 continue
             pool = [
                 v
-                for v in active
+                for v in blocks[b.party, b.kind]
                 if v in available
                 and (v.party, v.kind) == (b.party, b.kind)
                 and v.amount * b.amount > 0
@@ -129,19 +277,11 @@ def reconcile(sap, tally, bank):
                         )
                 if len(groups) == 1:
                     clear(groups[0], b)
-            else:
-                candidates = [
-                    v
-                    for v in pool
-                    if (
-                        v.amount == b.amount
-                        if mode == "single"
-                        else abs(v.amount - b.amount)
-                        <= max(10000, abs(b.amount) * 0.01)
-                    )
-                ]
-                if len(candidates) == 1:
-                    clear(candidates, b)
+                elif len(groups) > 1:
+                    for v in sorted(set().union(*groups), key=lambda x: x.id):
+                        review(v, b, "Competing voucher groups")
+                        available.discard(v)
+                    pending.discard(b)
     for b in bank:
         if b not in pending or not b.party:
             continue
@@ -162,49 +302,96 @@ def reconcile(sap, tally, bank):
                 "unmatched",
                 "Confirm clearing date or missing bank line for " + v.name,
             )
-    settled = {}
+    settled = Settlement()
+    remaining = settled.remaining
+    remaining.update({i: i.due for i in sap})
+    budget = {v: abs(v.amount) for v in active if v.party}
 
-    def pay(group, vs, reason):
-        for i in group:
-            settled[i] = max(v.month for v in vs)
-            for v in vs:
-                exact = i.ref in v.text.upper().replace("INV ", "INV-")
-                link(i, v, reason + " • " + i.ref, exact)
+    def allocate(i, v, amount, reason):
+        if not 0 < amount <= min(budget[v], remaining[i]):
+            raise ValueError("Allocation exceeded balance")
+        remaining[i] -= amount
+        budget[v] -= amount
+        settled.allocations[i, v] = amount
+        if remaining[i] == 0:
+            settled[i] = v.month
+        exact = mentions(i, v)
+        link(
+            i,
+            v,
+            reason
+            + " • "
+            + i.ref
+            + (
+                " • reference verified" if exact else " • inferred from party and total"
+            ),
+            exact,
+        )
 
-    parts = [v for v in active if "part payment" in v.text.lower()]
-    used = set()
+    # Recover missing references from uniquely balancing split receipts.
+    parts = [v for v in budget if "part payment" in v.text.lower()]
+    inferred = {}
     for a, b in combinations(parts, 2):
-        if a in used or b in used or a.party != b.party:
+        if a in inferred or b in inferred or a.party != b.party:
             continue
         found = [
             i
-            for i in sap
-            if i.party == a.party and i.date <= a.date and i.due == a.amount + b.amount
+            for i in by_party[a.party]
+            if i.date <= a.date and i.due == budget[a] + budget[b]
         ]
-        if len(found) == 1:
-            pay(found, [a, b], "Two instalments cover net invoice")
-            used.update([a, b])
-    for v in active:
-        if not v.party or v in used:
-            continue
-        pool = [
-            i
-            for i in sap
-            if i.party == v.party and i.date <= v.date and i not in settled
-        ]
-        target = abs(v.amount)
-        if v in parts:
-            refs = [i for i in pool if i.ref.replace("-", " ") in v.text.upper()]
-            if len(refs) == 1:
-                link(refs[0], v, "Partial receipt against " + refs[0].ref, True)
-            else:
-                flag(v, "needs_review", "Identify invoice for partial receipt")
-            continue
-        matches = list(subsets(pool, target, lambda i: i.due))
-        if not matches and v in cash and cash[v].amount != v.amount:
-            matches = list(subsets(pool, abs(cash[v].amount), lambda i: i.due))
-        if len(matches) == 1:
-            pay(matches[0], [v], "Party and TDS-adjusted total")
+        if len(found) == 1 and found[0] not in inferred.values():
+            inferred[a] = inferred[b] = found[0]
+
+    for v, target in budget.items():
+        pool = [i for i in by_party[v.party] if i.date <= v.date and remaining[i] > 0]
+        refs = [i for i in pool if mentions(i, v)]
+        if v in inferred and inferred[v] in pool:
+            refs = [inferred[v]]
+        if len(refs) == 1 and (v in parts or remaining[refs[0]] >= target):
+            allocate(
+                refs[0],
+                v,
+                min(target, remaining[refs[0]]),
+                "Referenced or balanced instalment",
+            )
         else:
-            flag(v, "needs_review", "Verify SAP reference and TDS for " + v.name)
+
+            def find(total, refs=refs, pool=pool):
+                if refs and sum(remaining[i] for i in refs) == total:
+                    return [refs]
+                candidates = [i for i in pool if remaining[i] <= total]
+                if len(candidates) > 60:
+                    # Do not enumerate millions of speculative combinations.
+                    singles = [(i,) for i in candidates if remaining[i] == total]
+                    return singles if len(singles) != 1 or singles[0][0] in refs else []
+                matches = list(subsets(candidates, total, remaining.get))
+                if len(matches) > 1 and refs:
+                    filtered = [g for g in matches if all(i in g for i in refs)]
+                    if filtered:
+                        return filtered
+                return matches
+
+            matches = find(target)
+            if not matches and v in cash and abs(cash[v].amount) < target:
+                matches = find(abs(cash[v].amount))
+            if len(matches) == 1:
+                for i in matches[0]:
+                    allocate(i, v, remaining[i], "Party and TDS-adjusted total")
+            elif not matches and len(refs) == 1:
+                allocate(
+                    refs[0],
+                    v,
+                    min(target, remaining[refs[0]]),
+                    "Excess payment retained as unapplied",
+                )
+            else:
+                for i in sorted(set().union(*matches), key=lambda x: x.id):
+                    review(i, v, "Multiple invoices explain the same amount")
+        if budget[v]:
+            settled.unapplied[v] = budget[v]
+            flag(
+                v,
+                "needs_review",
+                f"Verify invoice or unapplied balance {budget[v] / 100:.2f} for {v.name}",
+            )
     return links, list(errors.values()), settled

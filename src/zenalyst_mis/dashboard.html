@@ -1,19 +1,160 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Monthly finance review</title>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'">
+<title>Zenalyst · Monthly finance</title>
 <style>
-*{box-sizing:border-box}body{margin:auto;background:#f2f5f6;color:#142e3e;font:15px system-ui}header{background:#102f42;color:white}main,header div{max-width:1220px;margin:auto;padding:24px}small{letter-spacing:2px;font-weight:700;color:#70d8bf}h1{margin:6px 0;font-size:30px}select{float:right;padding:12px 18px;border-radius:8px;background:white;font:bold 16px system-ui}section{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}article{background:white;padding:20px;border:1px solid #dee6ea;border-radius:12px;overflow:auto}b{display:block;font-size:clamp(17px,1.7vw,24px);margin-top:9px;font-variant-numeric:tabular-nums}h2{font-size:19px;margin:0 0 16px}p{color:#526a78;margin:0 0 12px}#panels{grid-template-columns:1fr 1.1fr;margin:16px 0}table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}td,th{padding:10px 4px;border-top:1px solid #edf1f3}#vendors td:last-child{text-align:right;font-weight:600}i{display:block;height:11px;border-radius:3px;margin:5px 0;background:#108575}i+i{background:#567cb5}span{color:#a34d28}label{display:block;margin-top:10px;font-size:14px} @media(max-width:850px){section{grid-template-columns:1fr 1fr}#panels{grid-template-columns:1fr}article,main{padding:10px}h1{font-size:21px}select{padding:6px}}
-</style>
-<header><div><select id="month" aria-label="Reporting month"></select><small>FINANCE / MONTHLY MIS</small><h1>Operating overview</h1> SAP · Tally · Bank &nbsp; / &nbsp; INR</div></header>
-<main><section id="cards"></section><section id="panels"><article><h2>Revenue and expenses</h2><p style="color:#108575">Revenue &nbsp; / &nbsp; <strong style="color:#567cb5">Expenses</strong></p><div id="bars"></div></article><article><h2>Top vendors by net purchases</h2><table id="vendors"></table></article></section><article><h2 id="heading"></h2><table id="issues"></table></article></main>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f8;color:#142e40;font:14px/1.45 system-ui;font-variant-numeric:tabular-nums}header{background:#102d40;color:white}main,.wrap{margin:auto;max-width:1330px;padding:22px 3%}.row,nav,.tools,.pages{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.row,.pages{justify-content:space-between}.mark{font-size:20px;font-weight:750;letter-spacing:-.6px}.mark:before{content:"";display:inline-block;width:21px;height:19px;background:linear-gradient(130deg,#49dbb6 40%,transparent 41% 55%,#49dbb6 56%);vertical-align:-2px;margin-right:10px}nav{margin:18px 0 -22px}button,input,select,textarea{font:inherit;padding:9px 13px;border:1px solid #c9d6dc;border-radius:7px;background:white;color:#163b4d;max-width:100%}button,select,summary{cursor:pointer}button:hover,select:hover{background:#ecf6f5}button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #eb9a34}nav button{background:none;color:#d2e3ec;border:0;border-bottom:3px solid transparent;border-radius:0;padding:12px}nav button[aria-current=true],nav button:hover{background:#224356;color:white;border-color:#51d7b4}.primary{background:#086a5f;color:white;border-color:#086a5f}.primary:hover{background:#05483e}h1{font-size:28px;letter-spacing:-1px;margin:0}h2{font-size:17px;margin:0 0 14px}p{color:#506379;margin:4px 0 14px}.cards,.split{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:16px 0}.split{grid-template-columns:1fr 1fr}article,section{background:white;border:1px solid #dce4e8;border-radius:12px;padding:18px;min-width:0}section{margin:16px 0}article b{display:block;font-size:clamp(17px,1.62vw,25px);margin-top:7px;overflow-wrap:anywhere;letter-spacing:-.6px}article span,small{color:#536678}.good{color:#087064}.red{color:#ac3b26}.plot{margin:10px 0}.plot button{width:100%;border:0;padding:3px;background:transparent;text-align:left}.plot button:hover{background:#edf5fa}.plot i{display:block;height:7px;background:#158475;border-radius:4px;margin-top:6px}.plot b{font-weight:600}.scroll{overflow:auto;max-height:570px}table{border-collapse:collapse;width:100%;font-size:13px;text-align:left}th{background:#edf3f6;position:sticky;top:0;z-index:1}td,th{padding:11px;border-bottom:1px solid #e5eaee;white-space:nowrap}td.long{white-space:normal;min-width:225px;max-width:450px;overflow-wrap:anywhere}tr:hover{background:#f3faf9}td button,th button{background:none;border:0;padding:0;color:#006862;font-weight:650}th button{color:#304d61}.tools,.pages{margin:12px 0}.tools input{flex:1;min-width:170px}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:370px;overflow:auto;background:#f2f6f7;padding:16px}summary{font-weight:650;padding:10px 0}dialog{color:inherit;max-width:min(950px,95vw);max-height:88vh;border:0;border-radius:14px;padding:24px}dialog::backdrop{background:#102d4088}textarea{width:100%}button:disabled{opacity:.5;cursor:default}.muted{color:#aecbd8;font-size:13px}footer{color:#617080;margin:16px auto}.pill{font-size:12px;font-weight:650;background:#def3ee;color:#0d645c;padding:4px 8px;border-radius:20px}label{font-weight:600}#notice{color:#a63722}
+@media(max-width:850px){.cards{grid-template-columns:1fr 1fr}.split{grid-template-columns:1fr}nav{gap:0}nav button{padding:10px 7px;font-size:13px}article,section{padding:12px}.row{gap:6px}h1{font-size:23px}.tools>*{flex:1}dialog{padding:14px}.plot .row{font-size:12px}}
+</style></head>
+<body><header><div class="wrap"><div class="row"><div class="mark">Zenalyst &nbsp; <span class="muted">Monthly finance</span></div><label>Period &nbsp; <select id="month"></select></label></div>
+<nav aria-label="Dashboard"><button>Overview</button><button>Reconciliation</button><button>Exceptions</button><button>AI rules</button></nav></div></header>
+<main><div class="row"><h1 id="title"></h1><span class="pill">INR · SAP / Tally / Bank</span></div>
+<div id="summary"></div><section id="panel"><h2 id="caption"></h2>
+<div class="tools"><input type="search" id="search" aria-label="Search records" placeholder="Search by ID, party or text"><select id="source" aria-label="Source"></select><select id="kind" aria-label="Type"></select><select id="score" aria-label="Confidence"><option value="">All scores</option><option>100%</option><option>85%</option><option>80%</option><option>65%</option><option>50%</option></select><button id="reset">Clear</button><button id="csv" class="primary">Export CSV</button></div>
+<div id="table" class="scroll"></div><div class="pages"><span id="count" aria-live="polite"></span><div><button id="prev">Previous</button> <button id="next">Next</button></div></div></section>
+<div id="extra"></div><p id="notice" role="status"></p>
+<footer>Amounts in rupees. Confidence reflects rule evidence. Select an underlined record ID to inspect its transaction history.</footer></main>
+<dialog id="detail"><div class="row"><h2 id="detailTitle"></h2><button onclick="this.closest('dialog').close()">Close</button></div><div id="trace"></div></dialog>
 <script>
-const [data,errors]=__DATA__, el=id=>document.getElementById(id), money=n=>n.toLocaleString('en-IN',{style:'currency',currency:'INR'}),month=el('month'),nameOf=m=>new Date(m+'-01T00:00').toLocaleDateString('en-IN',{month:'long',year:'numeric'});
-const peak=Math.max(1,...Object.values(data).flatMap(x=>[x.revenue,x.expenses]));
-for(const [m,x] of Object.entries(data)){
-month.add(new Option(nameOf(m),m));
-el('bars').insertAdjacentHTML('beforeend',`<label>${nameOf(m)} · ${money(x.revenue)} / ${money(x.expenses)}</label><i style="width:${100*x.revenue/peak}%"></i><i style="width:${100*x.expenses/peak}%"></i>`)}
-function table(id,headers,rows){let t=el(id);t.replaceChildren();for(const r of [headers,...rows]){let tr=t.insertRow();for(const v of r){let c=document.createElement(r===headers?'th':'td');c.textContent=v;tr.append(c)}}}
+const d=__DATA__;
+const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>n==null?'Unknown':n.toLocaleString('en-IN',{style:'currency',currency:'INR'}),pretty=m=>new Date(m+'-01T00:00').toLocaleDateString('en-IN',{month:'short',year:'numeric'});
+const months=Object.keys(d.months),rec=d.records,keys=Object.keys(rec),key=(s,i)=>s+'/'+i,period=k=>rec[k][0].slice(0,7),L=r=>key(r[1],r[2]),R=r=>key(r[3],r[4]);
+let tab=0,m,headers,rows,view,page=0,sort=-1,asc=true,active;
+const decisions=new Map(d.decisions.map(r=>[key(r[0],r[1]),r])), notesKey='zen-mis-'+d.meta.snapshot;
+try{for(const r of JSON.parse(localStorage.getItem(notesKey)||'[]'))decisions.set(key(r[0],r[1]),r)}catch{}
+const graph=new Map(keys.map(k=>[k,[]]));
+d.links.forEach((r,i)=>{graph.get(L(r)).push(i);graph.get(R(r)).push(i)});
+function options(id,values,label){$(id).innerHTML='<option value="">'+label+'</option>'+[...new Set(values)].sort().map(v=>'<option>'+esc(v)+'</option>').join('')}
+function cards(items){return '<div class="cards">'+items.map(([a,v,c])=>'<article><span>'+esc(a)+'</span><b class="'+(c||'')+'">'+esc(v)+'</b></article>').join('')+'</div>'}
+function plot(title,items,action=''){
+const max=Math.max(1,...items.map(x=>Math.abs(x[1])));
+return '<article><h2>'+esc(title)+'</h2>'+(items.length?items.map(([n,v,tag,c])=>'<div class="plot"><button '+(action?'data-'+action+'="'+esc(tag??n)+'"':'tabindex="-1"')+'><div class="row"><span>'+esc(n)+'</span><b>'+esc(action==='month'||!action?money(v):v)+'</b></div><i style="width:'+100*Math.abs(v)/max+'%;background:'+(v<0?'#bf5237':c||'#158475')+'"></i></button></div>').join(''):'No data for this period.')+'</article>'}
+function tally(list){let map=new Map();for(let x of list)map.set(x,(map.get(x)||0)+1);return [...map]}
+function grid(head,body,sortable=false){
+return '<table><thead><tr>'+head.map((h,i)=>'<th>'+(sortable?'<button data-sort="'+i+'">'+esc(h)+(i===sort?(asc?' ↑':' ↓'):'')+'</button>':esc(h))+'</th>').join('')+'</tr></thead><tbody>'+body.map(r=>'<tr>'+r.map((a,i)=>'<td class="'+(String(a).length>32?'long':'')+'">'+(typeof a==='object'&&a?'<button style="text-decoration:underline" data-id="'+esc(a.k)+'">'+esc(a.label)+'</button>':esc(a))+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+function id(k){return {k,label:k.slice(k.indexOf('/')+1)}}
+function row(cells,k,src,type,score=''){return {cells,k,src,type,score}}
 function draw(){
-let m=month.value,x=data[m];el('cards').innerHTML=Object.entries(x).filter(([k])=>k!='top_5_vendors').map(([k,v])=>`<article>${k[0].toUpperCase()+k.slice(1).replaceAll('_',' ')}<b style="color:${v<0?'#aa4728':'#123549'}">${k.endsWith('count')?v:money(v)}</b></article>`).join('');
-table('vendors',['Vendor','Net amount'],x.top_5_vendors.map(y=>[y.vendor,money(y.net_amount)]));
-let rows=errors.filter(r=>r[0]==m).map(r=>r.slice(1));el('heading').textContent='Exceptions · '+rows.length;table('issues',['Source','Record','Issue','Action'],rows)}
-month.selectedIndex=month.length-1;month.onchange=draw;draw()
-</script></html>
+ m=$('month').value;page=0;sort=-1;$('search').value='';$('score').value='';$('score').hidden=tab!==1;
+ document.querySelectorAll('nav button').forEach((e,i)=>e.setAttribute('aria-current',String(i===tab)));
+ const x=d.months[m],current=keys.filter(k=>period(k)===m),bank=current.filter(k=>k.startsWith('bank/')),issues=d.errors.filter(r=>period(key(r[0],r[1]))===m);
+ $('title').textContent=['Operating overview','Reconciliation','Exception management','Policy audit'][tab];
+ let html='',extra='';rows=[];
+ if(!x){$('summary').textContent='No reporting periods in this input.';$('panel').hidden=true;return}
+ const links=d.links.map((r,i)=>[r,i]).filter(([r])=>period(R(r))===m||(r[1]==='tally'&&period(L(r))===m));
+ if(tab===0){
+ html=cards([['Revenue',money(x.revenue),'good'],['Expenses',money(x.expenses)],['Net cash flow',money(x.net_cash_flow),x.net_cash_flow<0?'red':'good'],['Closing bank balance',money(x.closing_bank_balance)],['Receivables outstanding',money(x.receivables_outstanding)],['Payables outstanding',money(x.payables_outstanding)],['Unreconciled bank lines',x.unreconciled_count],['Unreconciled amount',money(x.unreconciled_amount)]]);
+ const trend=(field)=>months.map(t=>[pretty(t),d.months[t][field],t]);
+ html+='<div class="split">'+plot('Revenue and expenses',months.flatMap(t=>[[pretty(t)+' · Sales',d.months[t].revenue,t],[pretty(t)+' · Purchases',d.months[t].expenses,t,'#5478bb']]),'month')+plot('Top five vendors · net purchases',x.top_5_vendors.map(v=>[v.vendor,v.net_amount]))+'</div><details><summary>Cash flow and closing balance trends</summary><div class="split">'+plot('Net cash flow',trend('net_cash_flow'),'month')+plot('Closing balance',trend('closing_bank_balance'),'month')+'</div></details>';
+ const br=d.bridge[m];html+='<section><div class="row"><h2>Bank reconciliation</h2><button data-export="mis">MIS JSON</button><button data-export="bridge">Download statement</button></div>'+cards(['Book balance','Adjustments','Bank balance','Residual'].map((n,i)=>[n,money(br[i+2]),i===3&&br[5]?'red':'']))+'<details><summary>Adjustments since opening</summary><p>Opening book '+money(br[0])+' · Opening bank '+money(br[1])+'</p><div class="scroll">'+grid(['Item','Records','Adjustment'],d.adjustments.filter(r=>r[0]===m).map(r=>[r[1],r[2],money(r[3])]))+'</div><button data-export="adjustments">Download adjustments</button></details></section>';
+ }
+ if(tab===1){
+ const accepted=links.filter(([r])=>r[5]!=='review'),rate=bank.length?((1-x.unreconciled_count/bank.length)*100).toFixed(1)+'%':'—';
+ html=cards([['Invoices posted',current.filter(k=>k.startsWith('sap/')).length],['Vouchers',current.filter(k=>k.startsWith('tally/')).length],['Bank lines',bank.length],['Bank lines cleared',rate,'good'],['Accepted links',accepted.length],...['exact','fuzzy','review'].map(t=>[t.toUpperCase(),links.filter(([r])=>r[5]===t).length])]);
+ html+='<p>Rate uses unique bank lines for this month cleared by month end. Links include either side of a cross-month bank settlement. Review candidates do not clear balances.</p><div class="split">'+plot('Match types',tally(links.map(([r])=>r[5])),'kind')+plot('Confidence · evidence bands',tally(links.map(([r])=>Math.round(r[6]*100)+'%')),'score')+'</div>';
+ headers=['Group','From','Record','To','Record','Type','Confidence','Allocation','Reason'];
+ rows=links.map(([r,i])=>{let sc=Math.round(r[6]*100)+'%';return row([r[0],r[1],id(L(r)),r[3],id(R(r)),r[5],sc,d.evidence[i][0]?money(d.evidence[i][0]):'—',r[7]],L(r),[r[1],r[3]],r[5],sc)});
+ extra='<button data-export="all">Full matches CSV</button> <button data-export="alloc">Allocations</button>';
+ }
+ if(tab===0||tab===2){
+ if(tab===2){
+ html=cards(['duplicate','amount_mismatch','unmatched','needs_review'].map(n=>[n.replaceAll('_',' '),issues.filter(r=>r[2]===n).length]))+'<div class="split">'+plot('Exceptions by type',tally(issues.map(r=>r[2])),'kind')+plot('By source',tally(issues.map(r=>r[0])),'source')+'</div>';
+ extra='<section><h2>Review decisions</h2><p>Notes are saved locally when browser storage is available. Export decisions to keep a copy. Only a CLI run with --decisions applies approved bank links.</p><button data-export="reviews">Export decisions</button> <button data-export="errors">All exceptions</button><pre id="notes">'+esc(JSON.stringify([...decisions.values()],null,2))+'</pre></section>'}
+ headers=['Source','Record','Type','Signed amount','Bank minus book','Action','Review'];
+ rows=issues.map(([s,i,t,n])=>{let k=key(s,i),adj=d.adjustments.find(a=>a[0]===m&&a[2].split(',').includes(i));return row([s,id(k),t,money(rec[k][2]),adj?money(adj[3]):'—',n,decisions.get(k)?.[2]||'Open'],k,[s],t)});
+ }
+ if(tab===3){
+ let subset=d.standard.filter(r=>r[2].slice(0,7)===m),flags=tally(subset.flatMap(r=>r[8].split(';').filter(Boolean)));
+ html='<p>Provider · '+esc(d.meta.provider)+' '+esc(d.meta.model)+' · '+esc(d.meta.policy.slice(0,12))+'</p>';
+ if(!d.plan)html+='<section>No policy applied. Run with --rules or --plan to generate standardized records.</section>';
+ html+=cards([['Standard records',subset.length],['All periods incl. opening',d.standard.length],['With flags',subset.filter(r=>r[8]).length],['Categories',new Set(subset.map(r=>r[6])).size]])+'<div class="split">'+plot('Categories',tally(subset.map(r=>r[6])),'kind')+plot('Flags',flags,'flag')+'</div><details><summary>Active decision table</summary><pre>'+esc(JSON.stringify(d.plan,null,2))+'</pre></details><details><summary>Recent processing history</summary><div class="scroll">'+grid(['Run','UTC','Provider','Model','Policy','Rows'],d.history.map(([i,t,a])=>[i,t,a.provider,a.model,a.policy.slice(0,12),a.records]))+'</div></details>';
+ headers=['Source','Record','Date','Party','Direction','Amount','Category','Reference','Flags'];
+ rows=subset.map(r=>row([r[0],id(key(r[0],r[1])),...r.slice(2)],key(r[0],r[1]),[r[0]],r[6]));
+ extra='<button data-export="standard">All standard records</button> <button data-export="audit">Rule audit</button>';
+ }
+ $('summary').innerHTML=html;$('extra').innerHTML=extra;$('caption').textContent=['Monthly exceptions','Transaction links','Review queue','Standard records'][tab];
+ options('source',rows.flatMap(r=>r.src),'All sources');options('kind',rows.map(r=>r.type),'All types');filter()
+}
+const plain=x=>x?.label??x;
+function filter(){
+ const q=$('search').value.toLowerCase(),s=$('source').value,t=$('kind').value,c=$('score').value;
+ view=rows.filter(r=>(!s||r.src.includes(s))&&(!t||r.type===t)&&(!c||r.score===c)&&(!q||[...r.cells.map(plain),...r.cells.flatMap(v=>v?.k?rec[v.k]:[])].join(' ').toLowerCase().includes(q)));
+ if(sort>=0)view.sort((a,b)=>{
+ const value=r=>String(plain(r.cells[sort])).replace(/[₹,%]/g,'');
+ const x=value(a),y=value(b);return (asc?1:-1)*(Number.isFinite(+x)&&Number.isFinite(+y)?+x-y:x.localeCompare(y))});
+ page=0;render()
+}
+function render(){
+ let part=view.slice(page*30,page*30+30);
+ $('table').innerHTML=part.length?grid(headers,part.map(r=>r.cells),true):'<p>No records match these filters.</p>';
+ $('count').textContent=view.length? (page*30+1)+'–'+(page*30+part.length)+' of '+view.length:'0 records';
+ $('prev').disabled=!page;$('next').disabled=(page+1)*30>=view.length;$('table').scrollTop=0
+}
+function trace(k){
+ active=k;
+ const nodes=new Set([k]),idx=new Set();
+ for(let node of nodes)for(let i of graph.get(node)){let r=d.links[i];idx.add(i);if(r[5]!=='review'){nodes.add(L(r));nodes.add(R(r))}}
+ const candidates=[...idx].map(i=>d.links[i]).filter(r=>r[5]==='review'&&L(r)===k&&r[3]==='bank');
+ const audit=d.audit.find(r=>key(r.source,r.id)===k);
+ $('detailTitle').textContent='Transaction · '+k;
+ let html='<div class="scroll">'+grid(['Source','Record','Date','Ledger','Signed amount','Narration','Unapplied'],[...nodes].map(n=>[n.split('/')[0],id(n),rec[n][0],rec[n][1],money(rec[n][2]),rec[n][3],money(rec[n][5])]))+'</div>';
+ html+='<h3>Evidence</h3><div class="scroll">'+grid(['From','To','Type','Score','Allocated','Evidence'],[...idx].map(i=>{const r=d.links[i];return [id(L(r)),id(R(r)),r[5],Math.round(r[6]*100)+'%',money(d.evidence[i][0]),r[7]]}))+'</div>';
+ if(audit)html+='<details><summary>Rule evidence</summary><pre>'+esc(JSON.stringify({...audit,category_rule:d.plan.categories[audit.category_index]},null,2))+'</pre></details>';
+ const old=decisions.get(k);
+ if(d.errors.some(r=>key(r[0],r[1])===k)){
+ html+='<h3>Record a decision</h3><select aria-label="Status" id="status"><option>Reviewed</option><option>Investigate</option>'+(candidates.length?'<option>Approve</option>':'')+'</select> <select aria-label="Bank transaction" id="target"><option value="">Select bank line to approve</option>'+candidates.map(r=>'<option>'+esc(r[4])+'</option>').join('')+'</select><p></p><textarea aria-label="Notes" placeholder="Reason for decision" id="note">'+esc(old?.[3])+'</textarea><button class="primary" id="save">Save decision</button>'}
+ $('trace').innerHTML=html;
+ if($('save')){
+ if(old){$('status').value=old[2];$('target').value=old[4]}
+ $('save').onclick=()=>{
+ let status=$('status').value,target=status==='Approve'?$('target').value:'';
+ if(status==='Approve'&&!target){$('target').focus();return}
+ decisions.set(k,[k.split('/')[0],k.slice(k.indexOf('/')+1),status,$('note').value,target]);
+ try{localStorage.setItem(notesKey,JSON.stringify([...decisions.values()]))}catch{$('notice').textContent='Local storage unavailable. Export decisions before leaving.'}
+ $('detail').close();draw()
+ }}
+ if(!$('detail').open)$('detail').showModal()
+}
+function download(name,text){
+ const url=URL.createObjectURL(new Blob([text],{type:'application/octet-stream'})),a=document.createElement('a');
+ a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)
+}
+function quote(v){
+ let s=String(plain(v)??'');
+ if(/^\s*[=+@-]/.test(s)&&!/^-[\d.,]+$/.test(s))s="'"+s;
+ return '"'+s.replaceAll('"','""')+'"'
+}
+function exportReport(type){
+ const all={
+  bridge:[['month','opening_book','opening_bank','closing_book','adjustments','closing_bank','residual'],...Object.entries(d.bridge).map(([m,r])=>[m,...r])],
+  adjustments:[['month','item','records','signed_amount'],...d.adjustments],
+  all:[['match_id','left_source','left_id','right_source','right_id','match_type','confidence','reason'],...d.links],
+  alloc:[['invoice','voucher','allocated'],...d.links.flatMap((r,i)=>d.evidence[i][0]?[[r[2],r[4],d.evidence[i][0]]]:[])],
+  errors:[['source','record_id','exception_type','note'],...d.errors],
+  standard:[['source','source_id','txn_date','party_id','direction','amount','category','reference','flags'],...d.standard],
+  filtered:[headers,...view.map(r=>r.cells.map(plain))]
+ };
+ if(type==='reviews')return download('decisions.json',JSON.stringify({snapshot:d.meta.snapshot,decisions:[...decisions.values()]},null,2));
+ if(type==='audit')return download('audit.jsonl',d.audit.map(r=>JSON.stringify(r)).join('\n'));
+ if(type==='mis')return download('mis_summary.json',JSON.stringify(d.months,null,2));
+ download(type+'-'+m+'.csv',all[type].map(r=>r.map(quote).join(',')).join('\r\n'))
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const a=b.dataset;
+ if(a.id)trace(a.id);
+ if(a.export)exportReport(a.export);
+ if(a.month){$('month').value=a.month;draw()}
+ if(a.sort!=null){asc=sort===+a.sort?!asc:true;sort=+a.sort;filter()}
+ for(let k of ['source','kind','score','flag'])if(a[k]){$(k==='flag'?'search':k).value=a[k];filter()}
+});
+$('month').innerHTML=months.map(t=>'<option value="'+t+'">'+pretty(t)+'</option>').join('');
+$('month').selectedIndex=months.length-1;
+$('month').onchange=draw;
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{tab=i;draw()});
+for(const k of ['search','kind','source','score'])$(k).oninput=filter;
+$('prev').onclick=()=>{page--;render()};$('next').onclick=()=>{page++;render()};$('reset').onclick=draw;$('csv').onclick=()=>exportReport('filtered');
+draw()
+</script></body></html>
