@@ -17,6 +17,10 @@ Run the README commands with the supplied input and bonus folders. The GitHub te
 
 Each of the three supplied month ends also matched all nine measures when later transactions were excluded. The verifier compares exported links, exceptions and allocated paise to SQLite and checks cumulative bank adjustments against the book and statement balances. Regression cases cover vendor ties, Indian currency grouping, a December opening invoice settled in January, rejected corrections, repeated imports, protected history and edited exports.
 
+## Policy verification
+
+The synthetic checker tests gross amounts and category overrides, net amounts with changed reference templates and a strict threshold, then overlapping cheque, missing-reference and date flags. Tests inject separate Gemini and OpenAI response formats. Each provider scenario makes three simulated requests, then reuses each plan locally. Real model interpretation and quota require a separate live run. The private fixture test compares every revised audit row with its CSV record and verifies that six core financial outputs remain unchanged.
+
 ## What remains unproven
 
 Only July has authoritative answers. The SQL verification checks report consistency against normalized records and stored allocations. It cannot prove that every inferred allocation is economically correct. Monthly bridges can balance even if a transaction is classified incorrectly. Ambiguous groups require a reviewer. Live model responses depend on provider and quota. Treat synthetic tests as a reproducible demonstration, not a prediction of the hidden score.

@@ -79,7 +79,7 @@ All sections support sorting, search and filtered downloads. The standalone page
 | `dashboard.html` | Standalone view of the same summary and exceptions |
 | `mis.sqlite` | Raw rows, parties, normalized source tables, matches, exceptions and standardized records |
 | `standard_records.csv` | One row per normalized source record when a policy or plan is applied |
-| `rule_audit.jsonl` | Per-record plan name, amount basis, invoice evidence, category index and flags |
+| `rule_audit.jsonl` | Standard fields, plan name, amount basis, invoice evidence and zero-based category and flag indices |
 
 For example, inspect exceptions without installing a database client.
 
@@ -111,6 +111,7 @@ The import rejects stale decision fingerprints. Existing decisions remain in his
 unset MIS_PROVIDER
 python3 -m unittest discover -s tests -p 'test_bonus.py' -v
 python3 -m unittest discover -s tests -p 'test_gemini.py' -v
+python3 -m unittest discover -s tests -p 'test_provider_scenarios.py' -v
 ```
 
 **Full regression suite** — use the original evaluation pack. `MIS_INPUT` must contain the three CSVs and `answer_key_july/`. `MIS_BONUS` must contain `rules_sample.md` and `expected_july_standard_records.csv`. The test harness reads these environment variables. For normal CLI runs pass the input path explicitly.
@@ -168,7 +169,7 @@ Set the key through your terminal or secret manager. The CLI reads exported envi
 | OpenAI | `export MIS_PROVIDER=openai` | `OPENAI_API_KEY` | `OPENAI_MODEL` (default `gpt-4.1-mini`) |
 | Gemini | `export MIS_PROVIDER=gemini` | `GEMINI_API_KEY` | `GEMINI_MODEL` (default `gemini-3.1-flash-lite`) |
 
-With credentials exported, `python3 scripts/test_live.py` sends three synthetic policies to the selected provider, checks expected fields and exits nonzero on a mismatch. This live check uses provider quota. Choose one provider before running the following example. Without an OpenAI key, the default OpenAI path falls back to the limited local parser. Gemini requires its key. Use `--offline` to disable network calls.
+With credentials exported, `python3 scripts/test_live.py` sends three synthetic policies to the selected provider, checks expected fields and exits nonzero on a mismatch. Each invocation starts with an empty temporary cache and checks that local replay is identical. A successful run uses three provider calls. A missing key stops the checker. The simulated scenarios in the test suite use no quota. Choose one provider before running the following example. Without an OpenAI key, the default OpenAI path falls back to the limited local parser. Gemini requires its key. Use `--offline` to disable network calls.
 
 ```sh
 mkdir -p output/policy
@@ -180,7 +181,7 @@ POLICY
 
 Inspect the generated `rules-*.json` and check that each row's category follows its direction and that `large` appears at or above the threshold. For review before applying a policy, use the compile-only workflow above without `--offline`.
 
-The compiler caches plans by compiler version, provider, model and policy content in the output folder. Change the policy or use a fresh folder to force a new compilation. The engine validates the decision table, applies the first matching category and evaluates flags independently. It supports comparisons, string tests and nested `all`, `any` and `not` conditions. Explicit universal direction labels override generated category names. A null category index means no category matched. Review warnings and overlapping conditions before accepting results. Identity, dates and cash direction remain fixed.
+The compiler caches plans by compiler version, provider, model and policy content in the output folder. Change the policy or use a fresh folder to force a new compilation. The engine validates the decision table, applies the first matching category and evaluates flags independently. It supports comparisons, string tests and nested `all`, `any` and `not` conditions. Explicit universal direction labels override generated category names. A null category index means no category matched. Use the indices in rule_audit.jsonl to find the category and flag conditions in the corresponding plan. Bank reference fields can supply explicit same-party bill or invoice references. A bare cheque ID in that field is insufficient. Review warnings and overlapping conditions before accepting results. Identity, dates and cash direction remain fixed.
 
 ## How reconciliation works
 

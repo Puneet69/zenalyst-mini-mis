@@ -13,6 +13,7 @@ from .database import archive, save
 from .ingestion import FILES, HEADERS, load, read_opening, checked
 from .mis import report
 from .reconciliation import reconcile
+from .rules.compiler import configuration
 from .rules import compile_rules, standardize, validate
 
 
@@ -151,13 +152,7 @@ def build(args, out, prior):
     model = ""
     if args.rules or args.plan:
         if args.rules:
-            provider = "local" if args.offline else os.getenv("MIS_PROVIDER", "openai")
-            if provider == "openai" and not os.getenv("OPENAI_API_KEY"):
-                provider = "local"
-            if provider == "gemini":
-                model = os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite")
-            if provider == "openai":
-                model = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
+            provider, model = configuration(args.offline)
             plan, path = compile_rules(args.rules, out, args.offline)
         else:
             provider = "reviewed"

@@ -1,6 +1,7 @@
 """Translate a finance policy to a small, non-executable decision table."""
 
 import hashlib
+import math
 import json
 import os
 import re
@@ -55,7 +56,11 @@ def ask(text, key, model):
     except HTTPError as e:
         raise ValueError(
             f"Rule compilation failed (HTTP {e.code}). Check API credentials, model and quota."
-        ) from e
+        ) from None
+    except (KeyError, IndexError, TypeError, AttributeError, json.JSONDecodeError):
+        raise ValueError("OpenAI did not return a complete JSON plan") from None
+    except OSError:
+        raise ValueError("OpenAI connection failed or timed out") from None
 
 
 def check(c, flag=False, depth=0):
@@ -89,6 +94,18 @@ def check(c, flag=False, depth=0):
     for v in val if op == "in" else [val]:
         if not isinstance(v, typ) or (isinstance(v, bool) and typ != bool):
             raise ValueError(c)
+        if isinstance(v, float) and not math.isfinite(v):
+            raise ValueError("Non-finite threshold")
+        if field in ("day", "ref_count") and (
+            type(v) is not int or v < 0 or (field == "day" and not 1 <= v <= 31)
+        ):
+            raise ValueError("Invalid day or reference count")
+        if op in ("eq", "ne", "in"):
+            choices = {"source": ("sap", "tally", "bank"), "direction": ("in", "out")}
+            if field in choices and v.casefold() not in choices[field]:
+                raise ValueError("Unknown " + field)
+    if typ is bool and op not in ("eq", "ne", "in"):
+        raise ValueError("Invalid boolean comparison")
     if op in ("contains", "starts", "ends") and typ != str:
         raise ValueError(c)
 
@@ -141,7 +158,7 @@ def validate(plan):
 def enforce_policy(text, plan):
     """Bind explicit universal direction clauses to their literal policy labels."""
     if not isinstance(plan, dict):
-        raise TypeError("Expected JSON object")
+        raise ValueError("Expected JSON object")
     if plan.get("warnings"):
         return plan
     pattern = (
@@ -170,24 +187,35 @@ def enforce_policy(text, plan):
     return {**plan, "categories": categories}
 
 
+def configuration(offline=False):
+    provider = (
+        "local" if offline else os.getenv("MIS_PROVIDER", "openai").strip().lower()
+    )
+    if provider == "gemini":
+        if not os.getenv("GEMINI_API_KEY", "").strip():
+            raise ValueError("Missing GEMINI_API_KEY")
+        return provider, os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite")
+    if provider == "openai" and os.getenv("OPENAI_API_KEY", "").strip():
+        return provider, os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
+    if provider not in ("openai", "local"):
+        raise ValueError("Unknown MIS_PROVIDER")
+    return "local", "local"
+
+
 def compile_rules(file, out, offline=False):
     from .local import parse
 
     text = Path(file).read_text(encoding="utf-8-sig")
-    key = os.getenv("OPENAI_API_KEY") if not offline else None
-    model = os.getenv("OPENAI_MODEL", "gpt-4.1-mini") if key else "local"
-    provider = "local" if offline else os.getenv("MIS_PROVIDER", "openai").lower()
-    if provider == "gemini":
-        key = os.getenv("GEMINI_API_KEY")
-        if not key:
-            raise ValueError("Missing GEMINI_API_KEY")
-        model = os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite")
-    elif provider not in ("openai", "local"):
-        raise ValueError("Unknown MIS_PROVIDER")
-    elif provider == "local":
-        key, model = None, "local"
+    if not text.strip():
+        raise ValueError("Empty policy")
+    provider, model = configuration(offline)
+    key = (
+        os.environ[provider.upper() + "_API_KEY"].strip()
+        if provider != "local"
+        else None
+    )
     digest = hashlib.sha256(
-        ("v4\0" + provider + "\0" + model + "\0" + text).encode()
+        ("v5\0" + provider + "\0" + model + "\0" + text).encode()
     ).hexdigest()
     path = out / f"rules-{digest}.json"
     if path.exists():
@@ -224,6 +252,8 @@ def gemini(text, key, model):
     except HTTPError as exc:
         raise ValueError(
             f"Gemini HTTP {exc.code}. Check key access, model and rate limits."
-        ) from exc
-    except (KeyError, IndexError, json.JSONDecodeError) as exc:
-        raise ValueError("Gemini did not return a complete JSON plan") from exc
+        ) from None
+    except (KeyError, IndexError, TypeError, AttributeError, json.JSONDecodeError):
+        raise ValueError("Gemini did not return a complete JSON plan") from None
+    except OSError:
+        raise ValueError("Gemini connection failed or timed out") from None

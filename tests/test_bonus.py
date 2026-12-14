@@ -141,3 +141,134 @@ class Rules(unittest.TestCase):
         with self.assertRaises(ValueError):
             compile_rules(self.file, self.out)
         self.assertFalse(list(self.out.glob("rules-*.json")))
+
+    def test_plan_rejects_invalid_literals(self):
+        for c in (
+            ["amount", "ge", float("nan")],
+            ["amount", "gt", float("inf")],
+            ["day", "eq", 32],
+            ["source", "eq", "unknown"],
+            ["direction", "eq", "incoming"],
+            ["missing", "gt", True],
+            ["ref_count", "eq", -1],
+        ):
+            with self.subTest(condition=c), self.assertRaises(ValueError):
+                validate({**decision(), "flags": [["bad", c]]})
+
+    def test_reference_in_secondary_field_and_party_isolation(self):
+        from dataclasses import replace
+
+        path = self.out / "plan.json"
+        path.write_text(json.dumps(decision()))
+        line = replace(
+            self.vendor,
+            source="bank",
+            id="b",
+            text="Transfer",
+            raw={"Ref / Cheque No": self.vendor.ref},
+        )
+        other = replace(line, party="V00001", id="c")
+        rows = standardize(
+            [self.vendor], [], [line, other], None, self.out, reviewed=path
+        )
+        self.assertEqual([r[7] for r in rows], ["26-27:ABC-786", "26-27:ABC-786", ""])
+
+    def test_split_vendor_categories_and_audit(self):
+        from dataclasses import replace
+
+        second = replace(self.vendor, name="Silver Steel", party="V2", id="102")
+        plan = decision()
+        plan["categories"] = [
+            ["Concrete", ["party_name", "contains", "CEMENT"]],
+            ["Metal", ["party_name", "contains", "steel"]],
+        ]
+        plan["flags"] = [["bulk", ["amount", "ge", 500000]]]
+        path = self.out / "reviewed.json"
+        path.write_text(json.dumps(plan))
+        rows = standardize([self.vendor, second], [], [], None, self.out, reviewed=path)
+        self.assertEqual([r[6] for r in rows], ["Concrete", "Metal"])
+        audit = [
+            json.loads(line)
+            for line in (self.out / "rule_audit.jsonl").read_text().splitlines()
+        ]
+        self.assertEqual([r["category_index"] for r in audit], [0, 1])
+        self.assertEqual(audit[0]["flag_indices"], [0])
+        self.assertEqual(audit[0]["direction"], "out")
+        self.assertEqual(audit[0]["party_id"], "V99999")
+
+    @patch("urllib.request.urlopen")
+    def test_cache_isolation_replay_and_new_data(self, send):
+        from dataclasses import replace
+
+        plan = json.dumps(decision())
+        response = send.return_value.__enter__.return_value
+        for provider, model in [
+            ("openai", "alpha"),
+            ("openai", "beta"),
+            ("gemini", "gemini-test"),
+            ("openai", "alpha"),
+        ]:
+            response.read.return_value = json.dumps(
+                {"choices": [{"message": {"content": plan}}]}
+                if provider == "openai"
+                else {"candidates": [{"content": {"parts": [{"text": plan}]}}]}
+            )
+            with patch.dict(
+                os.environ,
+                {
+                    "MIS_PROVIDER": provider,
+                    provider.upper() + "_MODEL": model,
+                    provider.upper() + "_API_KEY": "mock",
+                },
+            ):
+                first = standardize([self.vendor], [], [], self.file, self.out)
+                second = standardize(
+                    [self.vendor, replace(self.vendor, id="102", net=49999999)],
+                    [],
+                    [],
+                    self.file,
+                    self.out,
+                )
+                self.assertEqual(first, second[:1])
+                self.assertEqual(second[1][-1], "")
+        self.assertEqual(send.call_count, 3)
+        self.assertEqual(len(list(self.out.glob("rules-*.json"))), 3)
+
+    @patch("urllib.request.urlopen")
+    def test_incomplete_responses_not_cached(self, send):
+        for provider in ("gemini", "openai"):
+            with patch.dict(
+                os.environ,
+                {"MIS_PROVIDER": provider, provider.upper() + "_API_KEY": "mock"},
+            ):
+                for bad in (
+                    {},
+                    {"choices": [], "candidates": []},
+                    {
+                        "choices": [{"message": {"content": None}}],
+                        "candidates": [{"content": {"parts": None}}],
+                    },
+                ):
+                    send.return_value.__enter__.return_value.read.return_value = (
+                        json.dumps(bad)
+                    )
+                    with (
+                        self.subTest(provider=provider, response=bad),
+                        self.assertRaises(ValueError),
+                    ):
+                        compile_rules(self.file, self.out)
+        self.assertFalse(list(self.out.glob("rules-*.json")))
+
+    @patch("urllib.request.urlopen")
+    def test_warning_requires_review(self, send):
+        with patch.dict(
+            os.environ, {"MIS_PROVIDER": "openai", "OPENAI_API_KEY": "mock"}
+        ):
+            plan = {**decision(), "warnings": ["Conflicting amounts"]}
+            send.return_value.__enter__.return_value.read.return_value = json.dumps(
+                {"choices": [{"message": {"content": json.dumps(plan)}}]}
+            )
+            with self.assertRaises(ValueError):
+                compile_rules(self.file, self.out)
+        self.assertEqual(len(list(self.out.glob("review-*.json"))), 1)
+        self.assertFalse(list(self.out.glob("rules-*.json")))

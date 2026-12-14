@@ -101,7 +101,44 @@ class July(unittest.TestCase):
                 ],
                 check=True,
             )
+            baseline = out / "core"
+            subprocess.run(["./run", "--input", pack, "--output", baseline], check=True)
+            for name in (
+                "matches.csv",
+                "exceptions.csv",
+                "allocations.csv",
+                "mis_summary.json",
+                "bank_reconciliation.csv",
+                "adjustments.csv",
+            ):
+                self.assertEqual(
+                    (baseline / name).read_bytes(), (out / name).read_bytes(), name
+                )
             records = rows(out / "standard_records.csv")
+            evidence = [
+                json.loads(line)
+                for line in (out / "rule_audit.jsonl").read_text().splitlines()
+            ]
+            self.assertEqual(len(records), len(evidence))
+            for record, entry in zip(records, evidence):
+                self.assertEqual(
+                    record,
+                    [
+                        entry[k]
+                        for k in (
+                            "source",
+                            "id",
+                            "txn_date",
+                            "party_id",
+                            "direction",
+                            "amount",
+                            "category",
+                            "reference",
+                        )
+                    ]
+                    + [";".join(entry["flags"])],
+                )
+
             self.assertTrue(any(r[6] == "Supplies" and ":" in r[7] for r in records))
             self.assertTrue(any(r[7].startswith("AR-") for r in records))
             for r in records:

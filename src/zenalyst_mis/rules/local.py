@@ -66,6 +66,8 @@ def parse(text):
     ]:
         for k in kinds.split():
             add(k, need(phrase + r' "([^"]+)"'))
+    if text.count("**Flags.**") != 1:
+        raise ValueError("Expected one numbered Flags section")
     flags = []
     for line in text.split("**Flags.**")[-1].splitlines()[1:]:
         if not line.strip():
@@ -79,7 +81,9 @@ def parse(text):
         if m:
             cond = [
                 "amount",
-                "gt" if m[1] in ("above ", "over ", "more than ") else "ge",
+                "gt"
+                if (m[1] or "").lower() in ("above ", "over ", "more than ")
+                else "ge",
                 float(m[2].replace(",", "")),
             ]
         elif "has no reference" in line:

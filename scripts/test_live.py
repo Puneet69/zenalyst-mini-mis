@@ -11,9 +11,10 @@ from zenalyst_mis.rules import standardize
 
 
 def run():
-    provider = os.environ.get("MIS_PROVIDER", "openai")
-    if provider not in ("openai", "gemini") or not os.environ.get(
-        provider.upper() + "_API_KEY"
+    provider = os.environ.get("MIS_PROVIDER", "openai").strip().lower()
+    if (
+        provider not in ("openai", "gemini")
+        or not os.environ.get(provider.upper() + "_API_KEY", "").strip()
     ):
         raise SystemExit(
             "Set MIS_PROVIDER and its exported API key before this live test."
@@ -85,9 +86,17 @@ def run():
             f = out / "policy.md"
             f.write_text(policy)
             rows = standardize([sale, purchase], [], [receipt], f, out)
+            cached = standardize([sale, purchase], [], [receipt], f, out)
+            if cached != rows:
+                raise ValueError("Cached policy replay differed from first application")
             observed = [r[5:] for r in rows]
             if observed != expected:
-                print("Case", n, "mismatch", observed, "expected", expected)
+                for record, actual, wanted in zip(rows, observed, expected):
+                    for field, value, target in zip(
+                        ("amount", "category", "reference", "flags"), actual, wanted
+                    ):
+                        if value != target:
+                            print("Case", n, "record", record[1], field, "mismatch")
                 fails += 1
             else:
                 print("Case", n, "passed")
@@ -96,4 +105,13 @@ def run():
 
 
 if __name__ == "__main__":
-    run()
+    try:
+        run()
+    except (ValueError, TypeError, OSError) as exc:
+        # No provider bodies or key-bearing HTTP request objects in logs.
+        message = str(exc)
+        if not message.startswith(("OpenAI ", "Gemini ", "Rule compilation failed")):
+            message = (
+                "Invalid or unsupported plan. Review the policy and provider settings."
+            )
+        raise SystemExit(message) from None

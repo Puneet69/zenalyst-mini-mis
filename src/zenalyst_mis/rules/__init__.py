@@ -71,11 +71,24 @@ def standardize(s, t, b, file, out, offline=False, reviewed=None):
         for x in s + t + b:
             party = x.party
             text = x.text.upper()
+            primary_numbers = set(re.findall(r"\d+", text))
+            # Do not interpret a numeric cheque ID as a second invoice.
+            secondary = x.raw.get("Ref / Cheque No", "").upper()
+            if x.source == "bank" and re.search(r"[A-Z]+[-/]\d+", secondary):
+                text += " " + secondary
             refs = set()
             evidence = set()
             for num in set(re.findall(r"\d+", text)):
                 for i, formatted, vendor in index[party, num]:
                     if x.source == "sap" and x != i:
+                        continue
+                    if (
+                        x.source == "bank"
+                        and num not in primary_numbers
+                        and not re.search(
+                            r"(?<!\w)" + re.escape(i.ref.upper()) + r"(?!\w)", secondary
+                        )
+                    ):
                         continue
                     if x.source == "tally" and vendor and i.ref.upper() not in text:
                         continue
@@ -117,7 +130,10 @@ def standardize(s, t, b, file, out, offline=False, reviewed=None):
             env["category"] = (
                 plan["categories"][rule][0] if rule is not None else "Other"
             )
-            flags = sorted(label for label, c in plan["flags"] if matches(c, env))
+            flag_indices = [
+                j for j, (_, c) in enumerate(plan["flags"]) if matches(c, env)
+            ]
+            flags = sorted(plan["flags"][j][0] for j in flag_indices)
             rows.append(
                 (
                     x.source,
@@ -138,6 +154,13 @@ def standardize(s, t, b, file, out, offline=False, reviewed=None):
                         "id": x.id,
                         "plan": path.name,
                         "category_index": rule,
+                        "flag_indices": flag_indices,
+                        "txn_date": x.date,
+                        "party_id": party,
+                        "direction": env["direction"],
+                        "reference": reference,
+                        "category": env["category"],
+                        "amount": format(amount, ".2f"),
                         "flags": flags,
                         "invoice_ids": sorted(evidence),
                         "amount_basis": basis,
