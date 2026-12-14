@@ -77,7 +77,7 @@ def check(c, flag=False, depth=0):
     ):
         raise ValueError(c)
     field, op, val = c
-    if op == "in" and not isinstance(val, list):
+    if op == "in" and (not isinstance(val, list) or not val):
         raise ValueError(c)
     typ = (
         (int, float)
@@ -94,20 +94,27 @@ def check(c, flag=False, depth=0):
 
 
 def validate(plan):
-    if set(plan) != {
-        "categories",
-        "flags",
-        "customer",
-        "vendor",
-        "separator",
-        "sap_amount",
-        "warnings",
-    } or plan["sap_amount"] not in ("net", "gross"):
+    if (
+        not isinstance(plan, dict)
+        or set(plan)
+        != {
+            "categories",
+            "flags",
+            "customer",
+            "vendor",
+            "separator",
+            "sap_amount",
+            "warnings",
+        }
+        or plan["sap_amount"] not in ("net", "gross")
+    ):
         raise ValueError("Invalid rule plan schema")
     if not isinstance(plan["warnings"], list) or plan["warnings"]:
         raise ValueError(f"Review rule warnings: {plan['warnings']}")
     for k in ("customer", "vendor"):
-        if re.search("[{}]", re.sub(r"\{(prefix|number|year|original)\}", "", plan[k])):
+        if not isinstance(plan[k], str) or re.search(
+            "[{}]", re.sub(r"\{(prefix|number|year|original)\}", "", plan[k])
+        ):
             raise ValueError("Invalid reference template")
     if not isinstance(plan["separator"], str):
         raise TypeError("Invalid separator")
@@ -115,7 +122,12 @@ def validate(plan):
         seen = {}
         if not isinstance(plan[k], list):
             raise TypeError(k)
-        for label, c in plan[k]:
+        for pos, item in enumerate(plan[k]):
+            if not isinstance(item, list) or len(item) != 2:
+                raise ValueError("Malformed decision pair")
+            label, c = item
+            if k == "categories" and c is True and pos < len(plan[k]) - 1:
+                raise ValueError("Unreachable category below catch-all")
             if not isinstance(label, str) or not label.strip() or ";" in label:
                 raise ValueError(label)
             check(c, k == "flags")
@@ -128,6 +140,8 @@ def validate(plan):
 
 def enforce_policy(text, plan):
     """Bind explicit universal direction clauses to their literal policy labels."""
+    if not isinstance(plan, dict):
+        raise TypeError("Expected JSON object")
     if plan.get("warnings"):
         return plan
     pattern = (

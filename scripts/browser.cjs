@@ -36,10 +36,14 @@ async function run(engine,record){
  await page.locator('#table [data-id]').first().click();
  await page.locator('dialog[open]').waitFor();await pause(3200);
  await page.locator('#detail button').first().click();
+ await page.locator('#table th button').first().click();
  await nav.nth(2).click();await pause();
  await page.locator('#table [data-id]').first().click();
  await page.locator('#note').fill('Confirm with accounts');
  await page.locator('#save').click();await pause();
+ assert((await page.locator('#table').innerText()).includes('Reviewed'));
+ const decision=page.waitForEvent('download');await page.locator('[data-export=reviews]').click();
+ assert.equal((await decision).suggestedFilename(),'decisions.json');
  const download=page.waitForEvent('download');await page.locator('#csv').click();
  assert((await download).suggestedFilename().endsWith('.csv'));
  await nav.nth(3).click();
@@ -48,11 +52,21 @@ async function run(engine,record){
  await page.locator('#search').fill('ZZZZZ');assert.equal(await page.locator('#count').innerText(),'0 records');
  await page.locator('#reset').click();await pause();
  await nav.first().click();await pause();
+ await page.locator('summary').nth(1).click();
+ await page.getByText('Adjustments since opening').scrollIntoViewIfNeeded();
+ await pause(2600);
+ await page.locator('summary').nth(1).click();
+ await page.locator('header').scrollIntoViewIfNeeded();
+ await pause(1500);
  await page.setViewportSize({width:390,height:840});
  for(let i=0;i<4;i++){
  await nav.nth(i).click();
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Mobile overflow '+i)
  }
+ await page.setViewportSize({width:1440,height:1000});
+ await nav.first().click();
+ await page.locator('header').scrollIntoViewIfNeeded();
+ await pause(1600);
  assert.deepEqual(errors,[]);
  await ctx.close();
  console.log(engine.name(),'Passed dashboard checks')

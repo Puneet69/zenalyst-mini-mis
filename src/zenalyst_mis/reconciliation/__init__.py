@@ -23,8 +23,11 @@ def net_cash(i, rate):
 
 def infer_rates(sap, tally):
     evidence = defaultdict(Counter)
+    index = defaultdict(list)
+    for i in sap:
+        index[i.party].append(i)
     for v in tally:
-        for i in sap:
+        for i in index[v.party]:
             if i.party == v.party and i.date <= v.date:
                 for rate in (0, 10, 100, 200, 500, 1000):
                     if net_cash(i, rate) == abs(v.amount):
@@ -35,7 +38,7 @@ def infer_rates(sap, tally):
         if "part payment" in v.text.lower():
             refs = [
                 i
-                for i in sap
+                for i in index[v.party]
                 if i.party == v.party and i.date <= v.date and mentions(i, v)
             ]
             if len(refs) == 1:
@@ -257,11 +260,20 @@ def reconcile(sap, tally, bank, approvals=None):
             ]
             if mode == "batch":
                 pool = [v for v in pool if gap(v, b) <= 4]
-                groups = [
-                    g
-                    for g in subsets(pool, b.amount, lambda v: v.amount)
-                    if len(g) > 1 and len({v.date for v in g}) == 1
-                ]
+                daily = defaultdict(list)
+                for v in pool:
+                    daily[v.date].append(v)
+                groups = []
+                for batch in daily.values():
+                    if len(batch) > 1 and sum(v.amount for v in batch) == b.amount:
+                        groups.append(tuple(batch))
+                    elif len(batch) <= 35:
+                        groups.extend(
+                            g
+                            for g in subsets(batch, b.amount, lambda v: v.amount)
+                            if len(g) > 1
+                        )
+
                 if not groups and b.amount > 0:
                     groups = [
                         g
@@ -342,7 +354,8 @@ def reconcile(sap, tally, bank, approvals=None):
         if len(found) == 1 and found[0] not in inferred.values():
             inferred[a] = inferred[b] = found[0]
 
-    for v, target in budget.items():
+    for v in tuple(budget):
+        target = budget[v]
         pool = [i for i in by_party[v.party] if i.date <= v.date and remaining[i] > 0]
         refs = [i for i in pool if mentions(i, v)]
         if v in inferred and inferred[v] in pool:
