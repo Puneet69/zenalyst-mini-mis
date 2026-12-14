@@ -45,3 +45,59 @@ for(const k of ['bridge','adjustments','all','alloc','errors','standard','review
 assert(blobs.length>=9);
 assert(exec(`quote('=SUM(1)').includes("'=")`));
 console.log(blobs.length,'exports generated')
+
+// Compare each rendered section against the embedded records and test exact filters.
+for(const [month,summaryRow] of Object.entries(summary)){
+ ids.month.value=month;
+ buttons[0].onclick();
+ const amounts=Array.from(ids.summary.innerHTML.matchAll(/<b class="[^"]*">([^<]+)<\/b>/g),match=>match[1]);
+ const fmt=n=>n===null?'Unknown':n.toLocaleString('en-IN',{style:'currency',currency:'INR'});
+ assert.deepEqual(amounts,[
+   ...['revenue','expenses','net_cash_flow','closing_bank_balance','receivables_outstanding','payables_outstanding'].map(k=>fmt(summaryRow[k])),
+   String(summaryRow.unreconciled_count),fmt(summaryRow.unreconciled_amount),...d.bridge[month].slice(2).map(fmt)
+ ]);
+ for(const vendor of summaryRow.top_5_vendors)assert(ids.summary.innerHTML.includes(fmt(vendor.net_amount)));
+ for(let t=0;t<4;t++){
+  buttons[t].onclick();
+  const all=exec('rows');
+  const dateOf=k=>d.records[k][0];
+  const expectedLinks=d.links.filter(l=>dateOf(l[3]+'/'+l[4]).startsWith(month)||(l[1]==='tally'&&dateOf(l[1]+'/'+l[2]).startsWith(month)));
+  if(t===1){
+   assert.equal(all.length,expectedLinks.length);
+   all.forEach(({cells},i)=>{
+    const r=expectedLinks[i];
+    assert.equal(cells[7],r[5]);assert.equal(cells[8],Math.round(r[6]*100)+'%');assert.equal(cells[10],r[7]);
+   });
+   const group=all.find(r=>d.links.filter(l=>l[0]===r.cells[0]).length>1);
+   if(group){
+    exec('trace('+JSON.stringify(group.k)+')');
+    for(const link of d.links.filter(l=>l[0]===group.cells[0]&&l[5]!=='review')){
+     assert(ids.trace.innerHTML.includes(link[2]));assert(ids.trace.innerHTML.includes(link[4]));
+    }
+    ids.detail.close()
+   }
+  }
+  if(t===2)for(const r of all){
+   const delta=d.adjustments.find(a=>a[0]===month&&a[2].split(',').includes(r.cells[1].label));
+   if(delta)assert.equal(r.cells[6],fmt(delta[3]));
+  }
+  if(!all.length)continue;
+  const picked=all.flatMap(r=>r.cells.filter(c=>c?.k).map(c=>dateOf(c.k))).find(v=>v.startsWith(month));
+  ids.day.value=picked;ids.day.oninput();
+  assert.equal(exec('view.length'),all.filter(r=>r.cells.some(c=>c?.k&&dateOf(c.k)===picked)).length);
+  ids.source.value=all[0].src[0];ids.source.oninput();
+  assert(exec('view').every(r=>r.src.includes(ids.source.value)));
+  ids.reset.onclick();assert.equal(exec('view.length'),all.length);
+  if(t===3){
+   const flag=all.flatMap(r=>r.cells[8].split(';')).find(Boolean);
+   if(flag){
+    ids.flag.value=flag;ids.flag.oninput();
+    assert.equal(exec('view.length'),all.filter(r=>r.cells[8].split(';').includes(flag)).length);
+    ids.reset.onclick()
+   }
+  }
+ }
+}
+for(const prefix of ['+','-','=','@','  ='])assert(exec('quote('+JSON.stringify(prefix+'unsafe')+')').startsWith('"\''));
+assert.equal(exec('quote(\'a"b\')'),'"a""b"');
+console.log('Cards, confidence, traces, adjustments, date and flag filters verified');

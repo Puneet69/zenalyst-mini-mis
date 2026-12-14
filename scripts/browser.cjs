@@ -7,6 +7,13 @@ async function run(engine,record){
  try{
  const ctx=await browser.newContext({viewport:{width:1440,height:1000},...(record?{recordVideo:{dir:'output/video',size:{width:1440,height:1000}}}:{})});
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text())});
+ const shots=path.resolve('output/screenshots');
+ fs.mkdirSync(shots,{recursive:true});
+ const capture=async name=>{
+   await page.locator('header').scrollIntoViewIfNeeded();
+   await page.screenshot({path:path.join(shots,engine.name()+'-'+name+'.png'),fullPage:true});
+ };
  const pause=async(ms=2000)=>{if(record)await page.waitForTimeout(ms)};
  page.setDefaultTimeout(8000);
  if(record){
@@ -28,14 +35,22 @@ async function run(engine,record){
  await pause(1200)
  }
  const nav=page.locator('nav button');
+ await capture('desktop-overview');
  await page.locator('summary').first().click();await pause();
  await nav.nth(1).click();await pause(3000);
+ await capture('desktop-links');
+ const day=await page.locator('#table tbody tr').first().locator('td').nth(3).innerText();
+ await page.locator('#day').fill(day);
+ assert(await page.locator('#table tbody tr').count()>0);
+ await page.locator('#reset').click();
  await page.locator('#score').selectOption({label:'85%'});
  await pause();
  await page.locator('#reset').click();
- await page.locator('#table [data-id]').first().click();
+ await page.locator('#table [data-id]').first().focus();
+ await page.keyboard.press('Enter');
  await page.locator('dialog[open]').waitFor();await pause(3200);
- await page.locator('#detail button').first().click();
+ await page.keyboard.press('Escape');
+ assert.equal(await page.locator('dialog[open]').count(),0);
  await page.locator('#table th button').first().click();
  await nav.nth(2).click();await pause();
  await page.locator('#table [data-id]').first().click();
@@ -43,10 +58,25 @@ async function run(engine,record){
  await page.locator('#save').click();await pause();
  assert((await page.locator('#table').innerText()).includes('Reviewed'));
  const decision=page.waitForEvent('download');await page.locator('[data-export=reviews]').click();
- assert.equal((await decision).suggestedFilename(),'decisions.json');
+ const saved=await decision;
+ assert.equal(saved.suggestedFilename(),'decisions.json');
+ assert(JSON.parse(fs.readFileSync(await saved.path(),'utf8')).decisions.some(r=>r[3]==='Confirm with accounts'));
+ await capture('desktop-exceptions');
  const download=page.waitForEvent('download');await page.locator('#csv').click();
- assert((await download).suggestedFilename().endsWith('.csv'));
+ const filtered=await download;
+ assert(filtered.suggestedFilename().endsWith('.csv'));
+ const csv=fs.readFileSync(await filtered.path(),'utf8');
+ assert(csv.includes('"Book amount"')&&csv.includes('"Bank amount"')&&csv.includes('Reviewed'));
  await nav.nth(3).click();
+ await capture('desktop-rules');
+ const flag=page.locator('#flag option').nth(1);
+ if(await flag.count()){
+   const value=await flag.innerText();
+   await page.locator('#flag').selectOption({label:value});
+   const cells=await page.locator('#table tbody tr td:last-child').allInnerTexts();
+   assert(cells.length&&cells.every(cell=>cell.split(';').includes(value)));
+   await page.locator('#reset').click()
+ }
  await page.locator('summary').first().click();await pause(2300);
  await page.locator('summary').first().click();
  await page.locator('#search').fill('ZZZZZ');assert.equal(await page.locator('#count').innerText(),'0 records');
@@ -58,10 +88,17 @@ async function run(engine,record){
  await page.locator('summary').nth(1).click();
  await page.locator('header').scrollIntoViewIfNeeded();
  await pause(1500);
- await page.setViewportSize({width:390,height:840});
+ const persistent=await page.evaluate(()=>{try{return localStorage.length>0}catch{return false}});
+ await page.reload();
+ await nav.nth(2).click();
+ if(persistent)assert((await page.locator('#table').innerText()).includes('Reviewed'));
+ for(const width of [390,320]){
+ await page.setViewportSize({width,height:840});
  for(let i=0;i<4;i++){
  await nav.nth(i).click();
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Mobile overflow '+i)
+ await capture('phone-'+width+'-'+i);
+ }
  }
  await page.setViewportSize({width:1440,height:1000});
  await nav.first().click();

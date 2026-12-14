@@ -64,7 +64,11 @@ The default run processes a complete snapshot. Keep the originals unchanged and 
 - **Exceptions** shows signed amounts and grouped adjustments. Select an ID to record a note or approve a specific bank candidate on an ambiguous Tally voucher. Local storage is browser-dependent. Export decisions before leaving. Decisions do not change balances until explicitly applied.
 - **AI rules** shows standardized rows, active configuration, category counts, flags and the last 25 runs in the output database. The payment logic works without this optional layer.
 
-All sections support sorting, search and filtered downloads. The standalone page embeds sensitive transaction-level data. Distribute only to authorized reviewers. Browser CSV exports escape spreadsheet formula prefixes. Treat machine-readable CLI exports as untrusted text when opening third-party data in spreadsheets.
+All sections support sorting, search, exact date filtering and filtered downloads. A transaction link matches either endpoint date within the selected month. Click a score bar to filter links, then open a record ID with Enter to inspect the evidence. Escape closes the dialog. The confidence guide explains all five score bands. The exception queue compares signed book and bank group totals through month end. Saving a decision retains active filters. The flag selector matches individual flags even when multiple flags apply.
+
+Export CSV includes the filtered result across all pages. Full report buttons include every month. Narrow screens keep wide tables scrollable inside the results area. The browser workflow captures synthetic screenshots at 1440, 390 and 320 pixels in Chromium and WebKit under the Synthetic-dashboard-screenshots artifact.
+
+The standalone page embeds sensitive transaction-level data. Distribute only to authorized reviewers. Browser CSV exports escape spreadsheet formula prefixes. Treat machine-readable CLI exports as untrusted text when opening third-party data in spreadsheets.
 
 ## Inspect the results
 

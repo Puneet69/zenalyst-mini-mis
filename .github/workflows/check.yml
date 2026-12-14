@@ -17,7 +17,7 @@ jobs:
       - run: python3 -m unittest discover -s tests -v
   browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -26,6 +26,12 @@ jobs:
       - run: npm install --no-save playwright && npx playwright install --with-deps chromium webkit
       - run: python3 scripts/demo.py && node scripts/browser.cjs
       - run: python3 scripts/verify.py output/browser && node scripts/check-dashboard.cjs output/browser
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: Synthetic-dashboard-screenshots
+          path: output/screenshots/*.png
+          retention-days: 14
       - name: Verify and convert silent browser recording
         run: |
           sudo apt-get update -qq

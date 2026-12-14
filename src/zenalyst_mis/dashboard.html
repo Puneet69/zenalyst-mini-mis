@@ -6,16 +6,33 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f4f6f8;color:#142e40;font:14px/1.45 system-ui;font-variant-numeric:tabular-nums}header{background:#102d40;color:white}main,.wrap{margin:auto;max-width:1330px;padding:22px 3%}.row,nav,.tools,.pages{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.row,.pages{justify-content:space-between}.mark{font-size:20px;font-weight:750;letter-spacing:-.6px}.mark:before{content:"";display:inline-block;width:21px;height:19px;background:linear-gradient(130deg,#49dbb6 40%,transparent 41% 55%,#49dbb6 56%);vertical-align:-2px;margin-right:10px}nav{margin:18px 0 -22px}button,input,select,textarea{font:inherit;padding:9px 13px;border:1px solid #c9d6dc;border-radius:7px;background:white;color:#163b4d;max-width:100%}button,select,summary{cursor:pointer}button:hover,select:hover{background:#ecf6f5}button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #eb9a34}nav button{background:none;color:#d2e3ec;border:0;border-bottom:3px solid transparent;border-radius:0;padding:12px}nav button[aria-current=true],nav button:hover{background:#224356;color:white;border-color:#51d7b4}.primary{background:#086a5f;color:white;border-color:#086a5f}.primary:hover{background:#05483e}h1{font-size:28px;letter-spacing:-1px;margin:0}h2{font-size:17px;margin:0 0 14px}p{color:#506379;margin:4px 0 14px}.cards,.split{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:16px 0}.split{grid-template-columns:1fr 1fr}article,section{background:white;border:1px solid #dce4e8;border-radius:12px;padding:18px;min-width:0}section{margin:16px 0}article b{display:block;font-size:clamp(17px,1.62vw,25px);margin-top:7px;overflow-wrap:anywhere;letter-spacing:-.6px}article span,small{color:#536678}.good{color:#087064}.red{color:#ac3b26}.plot{margin:10px 0}.plot button{width:100%;border:0;padding:3px;background:transparent;text-align:left}.plot button:hover{background:#edf5fa}.plot i{display:block;height:7px;background:#158475;border-radius:4px;margin-top:6px}.plot b{font-weight:600}.scroll{overflow:auto;max-height:570px}table{border-collapse:collapse;width:100%;font-size:13px;text-align:left}th{background:#edf3f6;position:sticky;top:0;z-index:1}td,th{padding:11px;border-bottom:1px solid #e5eaee;white-space:nowrap}td.long{white-space:normal;min-width:225px;max-width:450px;overflow-wrap:anywhere}tr:hover{background:#f3faf9}td button,th button{background:none;border:0;padding:0;color:#006862;font-weight:650}th button{color:#304d61}.tools,.pages{margin:12px 0}.tools input{flex:1;min-width:170px}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:370px;overflow:auto;background:#f2f6f7;padding:16px}summary{font-weight:650;padding:10px 0}dialog{color:inherit;max-width:min(950px,95vw);max-height:88vh;border:0;border-radius:14px;padding:24px}dialog::backdrop{background:#102d4088}textarea{width:100%}button:disabled{opacity:.5;cursor:default}.muted{color:#aecbd8;font-size:13px}footer{color:#617080;margin:16px auto}.pill{font-size:12px;font-weight:650;background:#def3ee;color:#0d645c;padding:4px 8px;border-radius:20px}label{font-weight:600}#notice{color:#a63722}
 @media(max-width:850px){.cards{grid-template-columns:1fr 1fr}.split{grid-template-columns:1fr}nav{gap:0}nav button{padding:10px 7px;font-size:13px}article,section{padding:12px}.row{gap:6px}h1{font-size:23px}.tools>*{flex:1}dialog{padding:14px}.plot .row{font-size:12px}}
+.plot b{font-size:15px;margin:0;letter-spacing:0}.plot button:disabled{opacity:1;cursor:default}.plot button:disabled:hover{background:transparent}
+.tools label{display:flex;align-items:center;gap:6px;font-size:13px}.tools [hidden]{display:none}
+.tools select{min-width:112px}.tools input[type=date]{min-width:140px}
+.scroll:focus-visible,textarea:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #006862;outline-offset:2px}
+header :focus-visible{outline-color:#51d7b4!important}footer{color:#506379}
+#scoreGuide{background:#e4eff4;border-radius:9px;padding:0 14px}#scoreGuide p{padding-bottom:12px}
+#table{scrollbar-gutter:stable}td button,th button{min-height:26px}
+@media(max-width:600px){
+main,.wrap{padding:16px 4%}nav{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin:14px 0 -16px}
+nav button{min-height:44px;font-size:14px}.mark{font-size:18px}.mark .muted{display:none}
+.cards{gap:8px}.cards article{padding:10px}.cards article b{font-size:clamp(13px,3.7vw,18px);letter-spacing:-.4px}
+.cards article span{font-size:12px}.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tools input[type=search],.tools label{grid-column:1/-1}.tools select,.tools input,.tools button{width:100%;min-width:0;font-size:14px;padding:9px 6px;min-height:44px}
+.tools label input{max-width:75%}#month{padding:8px;font-size:14px}.plot b{font-size:13px}
+dialog{width:95vw}.scroll{max-height:55vh}.pages{font-size:13px}td button,th button{min-height:36px}
+}
+@media(max-width:365px){.cards{grid-template-columns:1fr}.cards article b{font-size:18px}}
 </style></head>
 <body><header><div class="wrap"><div class="row"><div class="mark">Zenalyst &nbsp; <span class="muted">Monthly finance</span></div><label>Period &nbsp; <select id="month"></select></label></div>
 <nav aria-label="Dashboard"><button>Overview</button><button>Reconciliation</button><button>Exceptions</button><button>AI rules</button></nav></div></header>
 <main><div class="row"><h1 id="title"></h1><span class="pill">INR · SAP / Tally / Bank</span></div>
 <div id="summary"></div><section id="panel"><h2 id="caption"></h2>
-<div class="tools"><input type="search" id="search" aria-label="Search records" placeholder="Search by ID, party or text"><select id="source" aria-label="Source"></select><select id="kind" aria-label="Type"></select><select id="score" aria-label="Confidence"><option value="">All scores</option><option>100%</option><option>85%</option><option>80%</option><option>65%</option><option>50%</option></select><button id="reset">Clear</button><button id="csv" class="primary">Export CSV</button></div>
-<div id="table" class="scroll"></div><div class="pages"><span id="count" aria-live="polite"></span><div><button id="prev">Previous</button> <button id="next">Next</button></div></div></section>
+<div class="tools"><input type="search" id="search" aria-label="Search records" placeholder="Search by ID, party or text"><select id="source" aria-label="Source"></select><select id="kind" aria-label="Type"></select><select id="score" aria-label="Confidence"><option value="">All scores</option><option>100%</option><option>85%</option><option>80%</option><option>65%</option><option>50%</option></select><select id="flag" aria-label="Flag" hidden></select><label id="dateLabel">On date <input type="date" id="day"></label><button id="reset">Clear</button><button id="csv" class="primary">Export CSV</button></div>
+<div id="table" class="scroll" tabindex="0" aria-label="Scrollable results" role="region"></div><div class="pages"><span id="count" aria-live="polite"></span><div><button id="prev">Previous</button> <button id="next">Next</button></div></div></section>
 <div id="extra"></div><p id="notice" role="status"></p>
 <footer>Amounts in rupees. Confidence reflects rule evidence. Select an underlined record ID to inspect its transaction history.</footer></main>
-<dialog id="detail"><div class="row"><h2 id="detailTitle"></h2><button onclick="this.closest('dialog').close()">Close</button></div><div id="trace"></div></dialog>
+<dialog id="detail" aria-labelledby="detailTitle"><div class="row"><h2 id="detailTitle"></h2><button onclick="this.closest('dialog').close()">Close</button></div><div id="trace"></div></dialog>
 <script>
 const d=__DATA__;
 const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -30,13 +47,18 @@ function options(id,values,label){$(id).innerHTML='<option value="">'+label+'</o
 function cards(items){return '<div class="cards">'+items.map(([a,v,c])=>'<article><span>'+esc(a)+'</span><b class="'+(c||'')+'">'+esc(v)+'</b></article>').join('')+'</div>'}
 function plot(title,items,action=''){
 const max=Math.max(1,...items.map(x=>Math.abs(x[1])));
-return '<article><h2>'+esc(title)+'</h2>'+(items.length?items.map(([n,v,tag,c])=>'<div class="plot"><button '+(action?'data-'+action+'="'+esc(tag??n)+'"':'tabindex="-1"')+'><div class="row"><span>'+esc(n)+'</span><b>'+esc(action==='month'||!action?money(v):v)+'</b></div><i style="width:'+100*Math.abs(v)/max+'%;background:'+(v<0?'#bf5237':c||'#158475')+'"></i></button></div>').join(''):'No data for this period.')+'</article>'}
+return '<article><h2>'+esc(title)+'</h2>'+(items.length?items.map(([n,v,tag,c])=>'<div class="plot"><button '+(action?'data-'+action+'="'+esc(tag??n)+'"':'disabled')+'><div class="row"><span>'+esc(n)+'</span><b>'+esc(action==='month'||!action?money(v):v)+'</b></div><i style="width:'+100*Math.abs(v)/max+'%;background:'+(v<0?'#bf5237':c||'#158475')+'"></i></button></div>').join(''):'No data for this period.')+'</article>'}
 function tally(list){let map=new Map();for(let x of list)map.set(x,(map.get(x)||0)+1);return [...map]}
 function grid(head,body,sortable=false){
-return '<table><thead><tr>'+head.map((h,i)=>'<th>'+(sortable?'<button data-sort="'+i+'">'+esc(h)+(i===sort?(asc?' ↑':' ↓'):'')+'</button>':esc(h))+'</th>').join('')+'</tr></thead><tbody>'+body.map(r=>'<tr>'+r.map((a,i)=>'<td class="'+(String(a).length>32?'long':'')+'">'+(typeof a==='object'&&a?'<button style="text-decoration:underline" data-id="'+esc(a.k)+'">'+esc(a.label)+'</button>':esc(a))+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+return '<table><thead><tr>'+head.map((h,i)=>'<th'+(sortable&&i===sort?' aria-sort="'+(asc?'ascending':'descending')+'"':'')+'>'+(sortable?'<button data-sort="'+i+'">'+esc(h)+(i===sort?(asc?' ↑':' ↓'):'')+'</button>':esc(h))+'</th>').join('')+'</tr></thead><tbody>'+body.map(r=>'<tr>'+r.map((a,i)=>'<td class="'+(String(a).length>32?'long':'')+'">'+(typeof a==='object'&&a?'<button style="text-decoration:underline" data-id="'+esc(a.k)+'">'+esc(a.label)+'</button>':esc(a))+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
 function id(k){return {k,label:k.slice(k.indexOf('/')+1)}}
 function row(cells,k,src,type,score=''){return {cells,k,src,type,score}}
 function draw(){
+ $('day').value='';$('day').min=$('month').value+'-01';
+ const [year,month]=$('month').value.split('-').map(Number);
+ $('day').max=year&&month?$('month').value+'-'+new Date(year,month,0).getDate():'';
+ $('flag').hidden=tab!==3;options('flag',[],'All flags');$('flag').value='';
+ $('kind').value='';$('source').value='';
  m=$('month').value;page=0;sort=-1;$('search').value='';$('score').value='';$('score').hidden=tab!==1;
  document.querySelectorAll('nav button').forEach((e,i)=>e.setAttribute('aria-current',String(i===tab)));
  const x=d.months[m],current=keys.filter(k=>period(k)===m),bank=current.filter(k=>k.startsWith('bank/')),issues=d.errors.filter(r=>period(key(r[0],r[1]))===m);
@@ -54,22 +76,39 @@ function draw(){
  const accepted=links.filter(([r])=>r[5]!=='review'),rate=bank.length?((1-x.unreconciled_count/bank.length)*100).toFixed(1)+'%':'—';
  html=cards([['Invoices posted',current.filter(k=>k.startsWith('sap/')).length],['Vouchers',current.filter(k=>k.startsWith('tally/')).length],['Bank lines',bank.length],['Bank lines cleared',rate,'good'],['Accepted links',accepted.length],...['exact','fuzzy','review'].map(t=>[t.toUpperCase(),links.filter(([r])=>r[5]===t).length])]);
  html+='<p>Rate uses unique bank lines for this month cleared by month end. Links include either side of a cross-month bank settlement. Review candidates do not clear balances.</p><div class="split">'+plot('Match types',tally(links.map(([r])=>r[5])),'kind')+plot('Confidence · evidence bands',tally(links.map(([r])=>Math.round(r[6]*100)+'%')),'score')+'</div>';
- headers=['Group','From','Record','To','Record','Type','Confidence','Allocation','Reason'];
- rows=links.map(([r,i])=>{let sc=Math.round(r[6]*100)+'%';return row([r[0],r[1],id(L(r)),r[3],id(R(r)),r[5],sc,d.evidence[i][0]?money(d.evidence[i][0]):'—',r[7]],L(r),[r[1],r[3]],r[5],sc)});
+ html+='<details id="scoreGuide"><summary>How to read confidence scores</summary><p>Scores describe evidence strength, not statistical probability. 100% means a verified reference, unique equal cash match or approved selection. 85% means an inferred invoice settlement. 80% covers grouped payments, charges and small differences. 65% marks a possible reversal. 50% requires review. The date filter matches either end of a link within the selected month.</p></details>';
+ headers=['Group','From','Record','From date','To','Record','To date','Type','Confidence','Allocation','Reason'];
+ rows=links.map(([r,i])=>{let sc=Math.round(r[6]*100)+'%';return row([r[0],r[1],id(L(r)),rec[L(r)][0],r[3],id(R(r)),rec[R(r)][0],r[5],sc,d.evidence[i][0]?money(d.evidence[i][0]):'—',r[7]],L(r),[r[1],r[3]],r[5],sc)});
  extra='<button data-export="all">Full matches CSV</button> <button data-export="alloc">Allocations</button>';
  }
  if(tab===0||tab===2){
  if(tab===2){
  html=cards(['duplicate','amount_mismatch','unmatched','needs_review'].map(n=>[n.replaceAll('_',' '),issues.filter(r=>r[2]===n).length]))+'<div class="split">'+plot('Exceptions by type',tally(issues.map(r=>r[2])),'kind')+plot('By source',tally(issues.map(r=>r[0])),'source')+'</div>';
  extra='<section><h2>Review decisions</h2><p>Notes are saved locally when browser storage is available. Export decisions to keep a copy. Only a CLI run with --decisions applies approved bank links.</p><button data-export="reviews">Export decisions</button> <button data-export="errors">All exceptions</button><pre id="notes">'+esc(JSON.stringify([...decisions.values()],null,2))+'</pre></section>'}
- headers=['Source','Record','Type','Signed amount','Bank minus book','Action','Review'];
- rows=issues.map(([s,i,t,n])=>{let k=key(s,i),adj=d.adjustments.find(a=>a[0]===m&&a[2].split(',').includes(i));return row([s,id(k),t,money(rec[k][2]),adj?money(adj[3]):'—',n,decisions.get(k)?.[2]||'Open'],k,[s],t)});
+ headers=['Source','Record','Date','Type','Book amount','Bank amount','Bank minus book','Related IDs','Action','Review'];
+ rows=issues.map(([s,i,t,n])=>{
+  const k=key(s,i),group=new Set([k]);
+  for(const node of group)for(const index of graph.get(node)){
+   const link=d.links[index];
+   if(link[1]==='tally'&&link[3]==='bank'&&link[5]!=='review'){group.add(L(link));group.add(R(link))}
+  }
+  const posted=[...group].filter(v=>period(v)<=m);
+  const total=source=>{
+   const ids=posted.filter(v=>v.startsWith(source+'/'));
+   return ids.length?ids.reduce((sum,v)=>sum+Math.round(rec[v][2]*100),0):null
+  };
+  const book=total('tally'),statement=total('bank'),amount=n=>n==null?'—':money(n/100);
+  const delta=(statement??0)-(book??0);
+  return row([s,id(k),rec[k][0],t,amount(book),amount(statement),amount(delta),posted.filter(v=>v!==k).map(v=>id(v).label).join(', ')||'—',n,decisions.get(k)?.[2]||'Open'],k,[s],t)
+ });
+ if(tab===2)html+='<p>Amounts are signed group totals through month end. A dash means there is no corresponding entry. Select a record to inspect individual amounts.</p>';
  }
  if(tab===3){
  let subset=d.standard.filter(r=>r[2].slice(0,7)===m),flags=tally(subset.flatMap(r=>r[8].split(';').filter(Boolean)));
  html='<p>Provider · '+esc(d.meta.provider)+' '+esc(d.meta.model)+' · '+esc(d.meta.policy.slice(0,12))+'</p>';
  if(!d.plan)html+='<section>No policy applied. Run with --rules or --plan to generate standardized records.</section>';
  html+=cards([['Standard records',subset.length],['All periods incl. opening',d.standard.length],['With flags',subset.filter(r=>r[8]).length],['Categories',new Set(subset.map(r=>r[6])).size]])+'<div class="split">'+plot('Categories',tally(subset.map(r=>r[6])),'kind')+plot('Flags',flags,'flag')+'</div><details><summary>Active decision table</summary><pre>'+esc(JSON.stringify(d.plan,null,2))+'</pre></details><details><summary>Recent processing history</summary><div class="scroll">'+grid(['Run','UTC','Provider','Model','Policy','Rows'],d.history.map(([i,t,a])=>[i,t,a.provider,a.model,a.policy.slice(0,12),a.records]))+'</div></details>';
+ options('flag',flags.map(r=>r[0]),'All flags');
  headers=['Source','Record','Date','Party','Direction','Amount','Category','Reference','Flags'];
  rows=subset.map(r=>row([r[0],id(key(r[0],r[1])),...r.slice(2)],key(r[0],r[1]),[r[0]],r[6]));
  extra='<button data-export="standard">All standard records</button> <button data-export="audit">Rule audit</button>';
@@ -80,7 +119,8 @@ function draw(){
 const plain=x=>x?.label??x;
 function filter(){
  const q=$('search').value.toLowerCase(),s=$('source').value,t=$('kind').value,c=$('score').value;
- view=rows.filter(r=>(!s||r.src.includes(s))&&(!t||r.type===t)&&(!c||r.score===c)&&(!q||[...r.cells.map(plain),...r.cells.flatMap(v=>v?.k?rec[v.k]:[])].join(' ').toLowerCase().includes(q)));
+ const day=$('day').value,flag=$('flag').value;
+ view=rows.filter(r=>(!day||r.cells.some(v=>v?.k&&rec[v.k][0]===day))&&(!flag||r.cells[8].split(';').includes(flag))&&(!s||r.src.includes(s))&&(!t||r.type===t)&&(!c||r.score===c)&&(!q||[...r.cells.map(plain),...r.cells.flatMap(v=>v?.k?rec[v.k]:[])].join(' ').toLowerCase().includes(q)));
  if(sort>=0)view.sort((a,b)=>{
  const value=r=>String(plain(r.cells[sort])).replace(/[₹,%]/g,'');
  const x=value(a),y=value(b);return (asc?1:-1)*(Number.isFinite(+x)&&Number.isFinite(+y)?+x-y:x.localeCompare(y))});
@@ -100,7 +140,7 @@ function trace(k){
  const audit=d.audit.find(r=>key(r.source,r.id)===k);
  $('detailTitle').textContent='Transaction · '+k;
  let html='<div class="scroll">'+grid(['Source','Record','Date','Ledger','Signed amount','Narration','Unapplied'],[...nodes].map(n=>[n.split('/')[0],id(n),rec[n][0],rec[n][1],money(rec[n][2]),rec[n][3],money(rec[n][5])]))+'</div>';
- html+='<h3>Evidence</h3><div class="scroll">'+grid(['From','To','Type','Score','Allocated','Evidence'],[...idx].map(i=>{const r=d.links[i];return [id(L(r)),id(R(r)),r[5],Math.round(r[6]*100)+'%',money(d.evidence[i][0]),r[7]]}))+'</div>';
+ html+='<h3>Evidence</h3><div class="scroll">'+grid(['From','To','Type','Score','Allocated','Evidence'],[...idx].map(i=>{const r=d.links[i];return [id(L(r)),id(R(r)),r[5],Math.round(r[6]*100)+'%',d.evidence[i][0]?money(d.evidence[i][0]):'—',r[7]]}))+'</div>';
  if(audit)html+='<details><summary>Rule evidence</summary><pre>'+esc(JSON.stringify({...audit,category_rule:d.plan.categories[audit.category_index]},null,2))+'</pre></details>';
  const old=decisions.get(k);
  if(d.errors.some(r=>key(r[0],r[1])===k)){
@@ -113,7 +153,9 @@ function trace(k){
  if(status==='Approve'&&!target){$('target').focus();return}
  decisions.set(k,[k.split('/')[0],k.slice(k.indexOf('/')+1),status,$('note').value,target]);
  try{localStorage.setItem(notesKey,JSON.stringify([...decisions.values()]))}catch{$('notice').textContent='Local storage unavailable. Export decisions before leaving.'}
- $('detail').close();draw()
+ $('detail').close();
+ const controls=['search','day','source','kind','score','flag'],saved=controls.map(i=>$(i).value),previous=page,order=sort;
+ draw();controls.forEach((i,j)=>$(i).value=saved[j]);sort=order;filter();page=Math.min(previous,Math.max(0,Math.ceil(view.length/30)-1));render()
  }}
  if(!$('detail').open)$('detail').showModal()
 }
@@ -139,7 +181,7 @@ function exportReport(type){
  if(type==='reviews')return download('decisions.json',JSON.stringify({snapshot:d.meta.snapshot,decisions:[...decisions.values()]},null,2));
  if(type==='audit')return download('audit.jsonl',d.audit.map(r=>JSON.stringify(r)).join('\n'));
  if(type==='mis')return download('mis_summary.json',JSON.stringify(d.months,null,2));
- download(type+'-'+m+'.csv',all[type].map(r=>r.map(quote).join(',')).join('\r\n'))
+ download(type+(type==='filtered'?'-'+m:'-all-periods')+'.csv',all[type].map(r=>r.map(quote).join(',')).join('\r\n'))
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
@@ -148,13 +190,13 @@ document.addEventListener('click',e=>{
  if(a.export)exportReport(a.export);
  if(a.month){$('month').value=a.month;draw()}
  if(a.sort!=null){asc=sort===+a.sort?!asc:true;sort=+a.sort;filter()}
- for(let k of ['source','kind','score','flag'])if(a[k]){$(k==='flag'?'search':k).value=a[k];filter()}
+ for(let k of ['source','kind','score','flag'])if(a[k]){$(k).value=a[k];filter()}
 });
 $('month').innerHTML=months.map(t=>'<option value="'+t+'">'+pretty(t)+'</option>').join('');
 $('month').selectedIndex=months.length-1;
 $('month').onchange=draw;
 document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{tab=i;draw()});
-for(const k of ['search','kind','source','score'])$(k).oninput=filter;
+for(const k of ['search','kind','source','score','day','flag'])$(k).oninput=filter;
 $('prev').onclick=()=>{page--;render()};$('next').onclick=()=>{page++;render()};$('reset').onclick=draw;$('csv').onclick=()=>exportReport('filtered');
 draw()
 </script></body></html>
