@@ -53,9 +53,18 @@ Expect two links, zero exceptions, ₹1,000 revenue, ₹1,160 net cash flow and 
 
 ### Bring your own data
 
-Use the filenames, UTF-8 headers and **column order** above. The reader uses column positions. Keep one unique, nonempty ID per source record. Use `Sales` or `Purchase` in SAP. Tally debit and bank credit represent inflows. Quote amounts containing grouping commas. ISO dates such as `2026-10-03` also work. Include statement balances and keep same-day bank lines in statement order. The program reads closing balances from the statement and does not consume `opening_balances.json`.
+Use the filenames, UTF-8 headers and **column order** above. The reader uses column positions. Keep one unique, nonempty ID per source record. Use `Sales` or `Purchase` in SAP. Tally debit and bank credit represent inflows. Quote amounts containing grouping commas. ISO dates such as `2026-10-03` also work. Include statement balances and keep same-day bank lines in statement order. The optional `opening_balances.json` provides `as_of` (ISO date), `tally_bank_ledger_opening_balance` and `bank_statement_opening_balance` in rupees. Without an opening file, the first voucher or bank month starts the reporting period, falling back to SAP when neither exists. The bridge infers the initial bank balance from the first statement line and assumes the books agreed. A missing statement carries forward a known balance or displays Unknown.
 
-Each run processes a complete snapshot. Keep the originals unchanged and use separate output directories for comparisons. Reusing a directory replaces core outputs and the SQLite snapshot. Older optional artifacts can remain there.
+The default run processes a complete snapshot. Keep the originals unchanged and use separate output directories for comparisons. Reusing a directory replaces core outputs and the SQLite snapshot. Older optional artifacts can remain there.
+
+## Explore the dashboard
+
+- **Overview** displays the nine measures and cumulative bank reconciliation. Click a monthly bar to change period. Expand the trends or adjustments for details.
+- **Reconciliation** counts unique bank lines cleared by month end. Its link table includes both sides of cross-month clearing, so link counts cannot be divided by the number of invoices to calculate the rate. Choose a score or match type and open an ID to trace connected items.
+- **Exceptions** shows signed amounts and grouped adjustments. Select an ID to record a note or approve a specific bank candidate on an ambiguous Tally voucher. Local storage is browser-dependent. Export decisions before leaving. Decisions do not change balances until explicitly applied.
+- **AI rules** shows standardized rows, active configuration, category counts, flags and the last 25 runs in the output database. The payment logic works without this optional layer.
+
+All sections support sorting, search and filtered downloads. The standalone page embeds sensitive transaction-level data. Distribute only to authorized reviewers. Browser CSV exports escape spreadsheet formula prefixes. Treat machine-readable CLI exports as untrusted text when opening third-party data in spreadsheets.
 
 ## Inspect the results
 
@@ -63,6 +72,9 @@ Each run processes a complete snapshot. Keep the originals unchanged and use sep
 | --- | --- |
 | `matches.csv` | SAP → Tally and Tally → bank pairs, grouped by voucher, with type, confidence and reason |
 | `exceptions.csv` | Source ID, exception type and follow-up note for duplicates, missing links, amount differences or uncertain allocations |
+| `allocations.csv` | Amount applied to each invoice by each voucher |
+| `bank_reconciliation.csv` | Opening balances, closing book balance, cumulative adjustments, bank balance and unexplained residual |
+| `adjustments.csv` | Signed corrections by period and connected records, including in-transit and unbooked items |
 | `mis_summary.json` | Monthly figures keyed by year and month, with monetary values in rupees |
 | `dashboard.html` | Standalone view of the same summary and exceptions |
 | `mis.sqlite` | Raw rows, parties, normalized source tables, matches, exceptions and standardized records |
@@ -79,6 +91,17 @@ with sqlite3.connect("file:output/core/mis.sqlite?mode=ro", uri=True) as db:
         print(*row)
 PY
 ```
+
+### Apply decisions or update an existing snapshot
+
+Run the first command only with a decisions file exported from the same input. Use the second with a folder containing one or more original-format CSVs of additions and corrections. Keep the same output directory for updates. Include your rules again when standardized output is needed.
+
+```sh
+./run --input "$MIS_INPUT" --output output/reviewed --decisions "$HOME/Downloads/decisions.json"
+./run --input /path/to/updates --output output/reviewed --incremental
+```
+
+The import rejects stale decision fingerprints. Existing decisions remain in history. Recheck decisions when inputs change. Each update merges rows by source ID, then recomputes dependent links. Use a full snapshot for deletions. Keep one writer per directory.
 
 ## Run tests
 
@@ -99,9 +122,22 @@ unset MIS_PROVIDER
 python3 -m unittest discover -s tests -v
 ```
 
-The eight tests cover cache reuse, provider requests, validation, reviewed plans, changed policies and the July regression. The latter compares 591 link pairs, five exception classifications, the complete monthly summary and 874 standardized records against the supplied answers. It repeats the run to check stable matches. These checks do not establish accuracy on unseen months or live model responses.
+The tests cover cache reuse, provider requests, validation, reviewed plans, changed policies and the July regression. The latter compares 591 link pairs with match types and confidence, five exception classifications, the complete monthly summary and 874 standardized records against the supplied answers. It repeats the run to check stable matches. These checks do not establish accuracy on unseen months or live model responses.
 
 To run just the changed-policy test, use the same exported paths and run `python3 -m unittest discover -s tests -p 'test_july.py' -k policy_revision -v`. It changes the category label, threshold, flag name and reference formats in a temporary copy.
+
+### Independent checks and recording
+
+The following runs a three-month fictional example, independently recomputes figures using SQL, and exercises the embedded JS with a simulated document. Node 22 is optional for dashboard testing. Use the same verification commands with `output/core` or `output/bonus` to inspect the real run.
+
+```sh
+python3 scripts/demo.py
+./run --input output/example --output output/browser --plan output/example/plan.json
+python3 scripts/verify.py output/browser
+node scripts/check-dashboard.cjs output/browser
+```
+
+[GitHub Actions](../../actions) runs synthetic Python tests plus Chromium and WebKit browser checks at desktop and phone widths. The browser job records a silent demonstration using synthetic rows only. To reproduce locally, install Playwright in a disposable checkout with `npm install --no-save playwright`, run `npx playwright install chromium webkit`, then `node scripts/browser.cjs` after generating the example. Video files go to `output/video/`. WebKit coverage does not certify a particular Safari release.
 
 ## Change the rules
 
@@ -132,7 +168,7 @@ Set the key through your terminal or secret manager. The CLI reads exported envi
 | OpenAI | `export MIS_PROVIDER=openai` | `OPENAI_API_KEY` | `OPENAI_MODEL` (default `gpt-4.1-mini`) |
 | Gemini | `export MIS_PROVIDER=gemini` | `GEMINI_API_KEY` | `GEMINI_MODEL` (default `gemini-3.1-flash-lite`) |
 
-Choose one provider before running the following example. Without an OpenAI key, the default OpenAI path falls back to the limited local parser. Gemini requires its key. Use `--offline` to disable network calls.
+With credentials exported, `python3 scripts/test_live.py` sends three synthetic policies to the selected provider, checks expected fields and exits nonzero on a mismatch. This live check uses provider quota. Choose one provider before running the following example. Without an OpenAI key, the default OpenAI path falls back to the limited local parser. Gemini requires its key. Use `--offline` to disable network calls.
 
 ```sh
 mkdir -p output/policy
@@ -150,9 +186,21 @@ The compiler caches plans by compiler version, provider, model and policy conten
 
 1. **Normalize.** Parse source-specific dates and amounts, store signed integer paise, and resolve party names using normalized prefixes and string similarity. Recognize operating entries such as payroll and charges separately.
 2. **Identify duplicates and TDS.** Exclude the later identical voucher within two days. Infer the most frequent supported TDS rate per party from observed settlements. Round withholding to whole rupees using ties to even. Defaults are 2% for sales and 0.1% for purchases where evidence is missing.
-3. **Link the bank book.** Match monthly charge journals and individual signed amounts within ten days. Try same-day voucher groups of up to four within four days of clearing. Check small differences and reversed entries. A shared deduction is attributed to the first voucher for review.
-4. **Allocate invoices.** Check paired instalments and unique combinations of up to four eligible same-party invoices after TDS. References strengthen confidence. Ambiguous allocations require review. Unpaid invoices alone are not exceptions.
+3. **Link the bank book.** Match monthly charge journals and individual signed amounts within ten days. Prioritize cheques and corroborated invoice references. Competing equally strong single links enter review. Within four days try full same-day totals and subsets of up to four when the daily pool has at most 35 entries. Check small differences and reversed entries. A shared deduction is attributed to the first voucher for review.
+4. **Allocate invoices.** Accumulate referenced instalments across months. Use uniquely balancing pairs for missing partial references. Match explicit reference groups or search combinations of up to four eligible same-party invoices after TDS. Above 60 candidates, restrict the inference search to single totals. Ambiguous allocations require review. Unpaid invoices alone are not exceptions.
 5. **Calculate month end.** Use net sales and purchases by posting date, cash by bank date, and full gross outstanding until the last settling voucher. Rank vendors by net purchases. Count unlinked bank lines for that month and sum their absolute amounts. Later data may resolve pending clearances.
+
+### Confidence conventions
+
+The score is an evidence band, not a probability. Match reasons name the supporting rule. A Tally voucher groups its invoice and bank links.
+
+| Score | Interpretation |
+| --- | --- |
+| 1.00 | Confirmed invoice reference, unambiguous equal cash movement or approved bank selection |
+| 0.85 | Inferred invoice settlement supported by party and TDS-adjusted evidence |
+| 0.80 | Grouped cash movement, charge journal or amount discrepancy |
+| 0.65 | Possible opposite-sign reversal |
+| 0.50 | Competing candidates for review, excluded from settlement and clearing |
 
 ## Modify the code
 
