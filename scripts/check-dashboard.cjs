@@ -30,7 +30,12 @@ for(const [m,x] of Object.entries(summary)){
    ids.score.value='85%';exec('filter()');assert(exec("view.every(v=>v.score==='85%')"));ids.reset.onclick()
   }
   if(t===2)assert.equal(count,d.errors.filter(r=>d.records[r[0]+'/'+r[1]][0].startsWith(m)).length);
-  if(t===3)assert.equal(count,d.standard.filter(r=>r[2].startsWith(m)).length);
+  if(t===3){
+   assert.equal(count,d.standard.filter(r=>r[2].startsWith(m)).length);
+   if(!d.plan)assert(ids.summary.innerHTML.includes('No policy applied'));
+   if(d.meta.provider==='local')assert(ids.summary.innerHTML.includes('Offline rules'));
+   if(d.meta.provider==='reviewed')assert(ids.summary.innerHTML.includes('Reviewed plan'));
+  }
   if(count){
    exec('trace(view[0].k)');assert(ids.trace.innerHTML.includes('Evidence'));ids.detail.close();
    ids.search.value='NO-SUCH-ROW-177777';ids.search.oninput();assert.equal(exec('view.length'),0);

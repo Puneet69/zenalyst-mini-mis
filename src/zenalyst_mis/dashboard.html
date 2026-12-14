@@ -105,7 +105,8 @@ function draw(){
  }
  if(tab===3){
  let subset=d.standard.filter(r=>r[2].slice(0,7)===m),flags=tally(subset.flatMap(r=>r[8].split(';').filter(Boolean)));
- html='<p>Provider · '+esc(d.meta.provider)+' '+esc(d.meta.model)+' · '+esc(d.meta.policy.slice(0,12))+'</p>';
+ const provider=d.meta.provider==='local'?'Offline rules':d.meta.provider==='reviewed'?'Reviewed plan':d.meta.provider+' · '+d.meta.model;
+ html=d.plan?'<p>'+esc(provider)+' · Policy '+esc(d.meta.policy.slice(0,12))+'</p>':'';
  if(!d.plan)html+='<section>No policy applied. Run with --rules or --plan to generate standardized records.</section>';
  html+=cards([['Standard records',subset.length],['All periods incl. opening',d.standard.length],['With flags',subset.filter(r=>r[8]).length],['Categories',new Set(subset.map(r=>r[6])).size]])+'<div class="split">'+plot('Categories',tally(subset.map(r=>r[6])),'kind')+plot('Flags',flags,'flag')+'</div><details><summary>Active decision table</summary><pre>'+esc(JSON.stringify(d.plan,null,2))+'</pre></details><details><summary>Recent processing history</summary><div class="scroll">'+grid(['Run','UTC','Provider','Model','Policy','Rows'],d.history.map(([i,t,a])=>[i,t,a.provider,a.model,a.policy.slice(0,12),a.records]))+'</div></details>';
  options('flag',flags.map(r=>r[0]),'All flags');
