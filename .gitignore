@@ -1,0 +1,51 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Virtual environment
+.venv/
+venv/
+
+# Environment variables
+.env
+.env.*
+
+!.env.example
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+*.db-*
+
+# Confidential data
+data/
+output/
+*.zip
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Development tools
+.ruff_cache/
+.vscode/
+.idea/
+
+# Operating system
+.DS_Store
+
+# Logs
+*.log
