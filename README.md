@@ -1,43 +1,177 @@
-# Zenalyst Mini MIS
+# Zenalyst Mini MIS Dashboard
 
-Run from the repository root with Python 3.9+ on macOS or Linux. The pipeline uses the standard library. The existing uv environment is optional for exploratory analysis.
+Reconcile SAP invoices with Tally vouchers and bank transactions, then review monthly financial figures in a browser. Each match has a reason and confidence score. The optional rule engine turns a written policy into a reusable decision table for categorizing and flagging records.
+
+[Quick start](#quick-start) · [Try synthetic data](#try-synthetic-data) · [Run tests](#run-tests) · [Change the rules](#change-the-rules) · [Modify the code](#modify-the-code) · [Database design](docs/design.md)
+
+## Quick start
+
+**Requirements** — Git with repository access, Python 3.9+ with SQLite support, a POSIX shell on macOS or Linux, and a browser. On Windows use WSL. The core CLI and tests use the Python standard library. No package installation, database server or API key is needed for the offline examples. The optional development environment in `pyproject.toml` uses Python 3.12+ and includes tools such as pandas for exploration.
 
 ```sh
-./run --input Zenalyst_MIS_Assignment_Data --output output --rules 1_add_to_candidate_data_folder/bonus/rules_sample.md
-open output/dashboard.html
-python3 -m unittest discover -s tests
+git clone https://github.com/Puneet69/zenalyst-mini-mis.git
+cd zenalyst-mini-mis
+python3 -c 'import sys, sqlite3; print(sys.version, sqlite3.sqlite_version)'
+./run --help
 ```
 
-Use any equivalent input and output directories. Omit --rules for core scoring. Use a dedicated output folder. Each run replaces the database snapshot and report files. Keep company data and outputs private. The July test uses both original folders, compares links by pair, exceptions by record and type, all metrics and standard fields, and checks repeatability.
-
-## Following a payment
-
-1. Parse source dates, normalize Indian grouping and express inflows as positive paise. Resolve ledger and bank names against SAP by normalized prefix and sequence similarity. Identify operating expenses separately.
-2. Exclude the later identical voucher within two days. Estimate the most common TDS rate per party from exact settlements among candidate rates. Use nearest rupee with ties to even. Default to 2% for sales and 0.1% for purchases without evidence.
-3. Clear monthly charges against the journal, excluding a unique excess line. Match signed amounts within ten days, then same-day groups of up to four vouchers within four days of clearing. Allow small deductions on grouped receipts. Check individual differences up to the greater of ₹100 or 1%, and unique reversed entries. Attribute a shared fee to the first voucher for review.
-4. Pair explicit instalments that together cover an invoice. Search eligible same-party invoices for a unique net total of up to four items. Use bank evidence for transcription errors. References strengthen confidence but never override conflicting totals. Keep ambiguous payments for review. A match group represents a voucher.
-5. Calculate net sales and purchases by posting date, cash by bank date and invoice closure by final voucher date. Include opening invoices at gross until fully covered. Use statement closing balances directly. Pending clearances at the end of the input may resolve on the next run. Unreconciled totals cover bank lines in the selected month only.
-
-## Bonus rule engine
-
-With OPENAI_API_KEY exported, run the following from the repository root. Only the policy text is sent to the OpenAI API. Do not include confidential records or secrets in that text. API requests can incur charges. OPENAI_MODEL overrides gpt-4.1-mini. Without a key the application uses a limited local parser for the numbered sample format. Pass --offline to force that mode even if credentials exist.
+Run commands from the repository root. The assignment data and answer keys are distributed separately. If you have the supplied data pack, set the path to the directory containing the three CSVs. Adjust the example path for your machine.
 
 ```sh
-./run --input Zenalyst_MIS_Assignment_Data --output output --rules 1_add_to_candidate_data_folder/bonus/rules_sample.md
+export MIS_INPUT="$HOME/Downloads/Zenalyst_MIS_Assignment_Data"
+./run --input "$MIS_INPUT" --output output/core
 ```
 
-To inspect a free-form policy before processing, substitute your own rules file for policy.md. The second command applies the reviewed decision table without network access.
+Open `output/core/dashboard.html` in a browser. On macOS run `open output/core/dashboard.html`. On Linux use `xdg-open output/core/dashboard.html`. Select a month to see its figures, top vendors and exceptions. The trend shows all months. No web server is required.
+
+For the supplied July–September pack, the run reports **1,179 invoices, 785 vouchers, 981 bank lines, 1,831 links and 18 exceptions**. Counts change with new input. For October, pass the complete extended pack including prior open invoices to the same command and use a fresh output directory.
+
+## Try synthetic data
+
+This example works without private files or network access. It creates a ₹1,180 sale and a ₹1,160 receipt after ₹20 TDS. The bank credits the account one day later. Run it in a fresh temporary directory as shown.
 
 ```sh
-plan=$(./run --rules policy.md --compile-only --output review)
+demo=$(mktemp -d)
+cat > "$demo/sap_invoices.csv" <<'CSV'
+Posting Date,Document No,Document Type,Customer/Vendor ID,Customer/Vendor Name,Reference,Net Amount,GST Amount,Gross Amount,Due Date
+01.10.2026,900001,Sales,C001,Orchid Builders,INV-101,1000.00,180.00,1180.00,31.10.2026
+CSV
+cat > "$demo/tally_vouchers.csv" <<'CSV'
+Date,Voucher Type,Voucher No,Party Ledger,Narration,Debit,Credit
+2-Oct-26,Receipt,RCT-001,Orchid Builders,Against Inv 101,1160.00,
+CSV
+cat > "$demo/bank_statement.csv" <<'CSV'
+Txn Date,Value Date,Description,Ref / Cheque No,Debit,Credit,Balance,Txn ID
+03/10/2026,03/10/2026,NEFT CR-REF001-ORCHID BUILDERS INV-101,REF001,,1160.00,1160.00,B001
+CSV
+./run --input "$demo" --output output/demo
+cat output/demo/matches.csv
+cat output/demo/mis_summary.json
+```
+
+Expect two links, zero exceptions, ₹1,000 revenue, ₹1,160 net cash flow and zero outstanding receivables. To test a discrepancy, edit the bank credit and balance in the temporary CSV to 1150.00, rerun with `--output output/discrepancy` and inspect `exceptions.csv` for an amount mismatch on RCT-001.
+
+### Bring your own data
+
+Use the filenames, UTF-8 headers and **column order** above. The reader uses column positions. Keep one unique, nonempty ID per source record. Use `Sales` or `Purchase` in SAP. Tally debit and bank credit represent inflows. Quote amounts containing grouping commas. ISO dates such as `2026-10-03` also work. Include statement balances and keep same-day bank lines in statement order. The program reads closing balances from the statement and does not consume `opening_balances.json`.
+
+Each run processes a complete snapshot. Keep the originals unchanged and use separate output directories for comparisons. Reusing a directory replaces core outputs and the SQLite snapshot. Older optional artifacts can remain there.
+
+## Inspect the results
+
+| File | What to check |
+| --- | --- |
+| `matches.csv` | SAP → Tally and Tally → bank pairs, grouped by voucher, with type, confidence and reason |
+| `exceptions.csv` | Source ID, exception type and follow-up note for duplicates, missing links, amount differences or uncertain allocations |
+| `mis_summary.json` | Monthly figures keyed by year and month, with monetary values in rupees |
+| `dashboard.html` | Standalone view of the same summary and exceptions |
+| `mis.sqlite` | Raw rows, parties, normalized source tables, matches, exceptions and standardized records |
+| `standard_records.csv` | One row per normalized source record when a policy or plan is applied |
+| `rule_audit.jsonl` | Per-record plan name, amount basis, invoice evidence, category index and flags |
+
+For example, inspect exceptions without installing a database client.
+
+```sh
+python3 - <<'PY'
+import sqlite3
+with sqlite3.connect("file:output/core/mis.sqlite?mode=ro", uri=True) as db:
+    for row in db.execute("SELECT exception_type, COUNT(*) FROM exceptions GROUP BY exception_type"):
+        print(*row)
+PY
+```
+
+## Run tests
+
+**Without the assignment pack** — run the rule-engine tests. These use simulated provider responses and require no API credit. Use a clean shell or unset the provider override before running the suite.
+
+```sh
+unset MIS_PROVIDER
+python3 -m unittest discover -s tests -p 'test_bonus.py' -v
+python3 -m unittest discover -s tests -p 'test_gemini.py' -v
+```
+
+**Full regression suite** — use the original evaluation pack. `MIS_INPUT` must contain the three CSVs and `answer_key_july/`. `MIS_BONUS` must contain `rules_sample.md` and `expected_july_standard_records.csv`. The test harness reads these environment variables. For normal CLI runs pass the input path explicitly.
+
+```sh
+export MIS_INPUT="$HOME/Downloads/Zenalyst_MIS_Assignment_Data"
+export MIS_BONUS="$HOME/Downloads/1_add_to_candidate_data_folder/bonus"
+unset MIS_PROVIDER
+python3 -m unittest discover -s tests -v
+```
+
+The eight tests cover cache reuse, provider requests, validation, reviewed plans, changed policies and the July regression. The latter compares 591 link pairs, five exception classifications, the complete monthly summary and 874 standardized records against the supplied answers. It repeats the run to check stable matches. These checks do not establish accuracy on unseen months or live model responses.
+
+To run just the changed-policy test, use the same exported paths and run `python3 -m unittest discover -s tests -p 'test_july.py' -k policy_revision -v`. It changes the category label, threshold, flag name and reference formats in a temporary copy.
+
+## Change the rules
+
+Rules affect standardized records. The reconciliation links and MIS calculations are independent of them.
+
+### Offline policy and review
+
+With the two paths set above, apply the supplied numbered template locally. To try variations, copy the Markdown file and change labels, simple amount thresholds or reference patterns while preserving its structure. The local parser assumes the template's vendor industries and flag meanings.
+
+```sh
+./run --input "$MIS_INPUT" --output output/bonus --offline --rules "$MIS_BONUS/rules_sample.md"
+plan=$(./run --offline --compile-only --rules "$MIS_BONUS/rules_sample.md" --output output/review)
 cat "$plan"
-./run --input Zenalyst_MIS_Assignment_Data --output output --plan "$plan"
+cp "$plan" output/review/custom.json
+./run --input "$MIS_INPUT" --output output/custom --plan output/review/custom.json
 ```
 
-Plans are keyed by compiler version, model and policy content. Changed rules reprocess the entire snapshot. Identical plans reuse the cache in the same output directory. Inspect rule_audit.jsonl for source IDs, amount basis, matched SAP documents, zero-based category rule index and flag names. Null category indexes use Other. Categories use first-match priority. Flag conditions run independently. Predicates support comparisons, string operations and all/any/not groups. No generated code is executed. Conflicts detected by the model produce a review file and halt processing. Identical conflicting category predicates and duplicate flag names are rejected locally. Review overlapping rules manually.
+Edit `custom.json` and rerun the last command to try an exact change without an API call. For example, a flag entry `["large", ["amount", "ge", 500000]]` includes ₹5,00,000. Change `ge` to `gt` to exclude that boundary. Compare the two `standard_records.csv` files. Use either `--rules` or `--plan` per run.
 
-The local parser handles the supplied numbered template, label changes, simple amount thresholds and reference patterns. It assumes the same vendor industries and flag meanings. Use the API for other prose. The model supports category predicates, gross/net SAP amounts, reference formatting and flags. Entity resolution, date normalization, valid same-party references and cash direction remain fixed. Test the mocked API path without a key or data pack with python3 -m unittest discover -s tests -p 'test_bonus.py'. The July regression uses --offline.
+### Free-form policy with OpenAI or Gemini
 
-### Gemini
+Use an approved policy and an API key with available quota. Only the policy text and compiler instructions go to the selected provider. Financial rows stay local. Never put secrets or private transactions in a policy, commit a key or share generated financial reports publicly. Live calls can incur charges.
 
-Export MIS_PROVIDER=gemini and GEMINI_API_KEY to compile policies through Google instead. GEMINI_MODEL overrides gemini-3.1-flash-lite. Only use policies approved for external processing. The offline option disables both providers.
+Set the key through your terminal or secret manager. The CLI reads exported environment variables and does not automatically load `.env`.
+
+| Provider | Set in the shell | Required secret | Optional model override |
+| --- | --- | --- | --- |
+| OpenAI | `export MIS_PROVIDER=openai` | `OPENAI_API_KEY` | `OPENAI_MODEL` (default `gpt-4.1-mini`) |
+| Gemini | `export MIS_PROVIDER=gemini` | `GEMINI_API_KEY` | `GEMINI_MODEL` (default `gemini-3.1-flash-lite`) |
+
+Choose one provider before running the following example. Without an OpenAI key, the default OpenAI path falls back to the limited local parser. Gemini requires its key. Use `--offline` to disable network calls.
+
+```sh
+mkdir -p output/policy
+cat > output/policy/example.md <<'POLICY'
+Use gross SAP amounts. Categorize every incoming record as Inflow and every outgoing record as Outflow. Keep original valid references separated by semicolons. Flag amounts of at least 500000 rupees as large.
+POLICY
+./run --input "$MIS_INPUT" --output output/live --rules output/policy/example.md
+```
+
+Inspect the generated `rules-*.json` and check that each row's category follows its direction and that `large` appears at or above the threshold. For review before applying a policy, use the compile-only workflow above without `--offline`.
+
+The compiler caches plans by compiler version, provider, model and policy content in the output folder. Change the policy or use a fresh folder to force a new compilation. The engine validates the decision table, applies the first matching category and evaluates flags independently. It supports comparisons, string tests and nested `all`, `any` and `not` conditions. Explicit universal direction labels override generated category names. A null category index means no category matched. Review warnings and overlapping conditions before accepting results. Identity, dates and cash direction remain fixed.
+
+## How reconciliation works
+
+1. **Normalize.** Parse source-specific dates and amounts, store signed integer paise, and resolve party names using normalized prefixes and string similarity. Recognize operating entries such as payroll and charges separately.
+2. **Identify duplicates and TDS.** Exclude the later identical voucher within two days. Infer the most frequent supported TDS rate per party from observed settlements. Round withholding to whole rupees using ties to even. Defaults are 2% for sales and 0.1% for purchases where evidence is missing.
+3. **Link the bank book.** Match monthly charge journals and individual signed amounts within ten days. Try same-day voucher groups of up to four within four days of clearing. Check small differences and reversed entries. A shared deduction is attributed to the first voucher for review.
+4. **Allocate invoices.** Check paired instalments and unique combinations of up to four eligible same-party invoices after TDS. References strengthen confidence. Ambiguous allocations require review. Unpaid invoices alone are not exceptions.
+5. **Calculate month end.** Use net sales and purchases by posting date, cash by bank date, and full gross outstanding until the last settling voucher. Rank vendors by net purchases. Count unlinked bank lines for that month and sum their absolute amounts. Later data may resolve pending clearances.
+
+## Modify the code
+
+| Change | Start here |
+| --- | --- |
+| Input layout, date parsing or party resolution | [Ingestion](src/zenalyst_mis/ingestion/__init__.py) |
+| TDS rates, date windows, grouping limits or exception logic | [Reconciliation](src/zenalyst_mis/reconciliation/__init__.py) |
+| Monthly measures and vendor ranking | [MIS](src/zenalyst_mis/mis/__init__.py) |
+| Provider prompts, validation or offline parsing | [Compiler](src/zenalyst_mis/rules/compiler.py) and [local parser](src/zenalyst_mis/rules/local.py) |
+| Apply rules, resolve references or audit flags | [Rule execution](src/zenalyst_mis/rules/__init__.py) |
+| Storage and indexes | [SQLite implementation](src/zenalyst_mis/database/__init__.py) and [design note](docs/design.md) |
+| CLI, exports or dashboard | [CLI](src/zenalyst_mis/cli.py) and [HTML template](src/zenalyst_mis/dashboard.html) |
+
+For each change, add a small regression case under [tests](tests), run the suite and compare fresh outputs against a baseline. Edit the HTML template in `src`, then rerun the CLI to regenerate the dashboard.
+
+## Troubleshooting
+
+- **Missing CSV or answer key** — check that the supplied paths point directly to the required files. The core command needs just the three CSVs.
+- **Permission denied on `./run`** — run `chmod +x run` after extracting a ZIP that dropped executable permissions.
+- **Unsupported offline format** — use the numbered template, a reviewed JSON plan, or a configured live provider.
+- **HTTP 429** — check the selected provider's rate limits and available quota before retrying. For local evaluation use the offline template or a saved plan.
+- **Unexpected old results** — use a new output directory and confirm the command completed successfully before opening the dashboard.
