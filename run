@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+base=$(CDPATH= cd "$(dirname "$0")" && pwd)
+PYTHONPATH="$base/src" exec python3 -m zenalyst_mis.cli "$@"

@@ -1,2 +1,4 @@
-def main() -> None:
-    print("Hello from zenalyst-mis!")
+def main():
+    from .cli import main as run
+
+    run()

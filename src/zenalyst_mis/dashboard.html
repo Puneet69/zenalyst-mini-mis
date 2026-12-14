@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Monthly finance review</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#f2f5f6;color:#142e3e;font:15px system-ui}header{background:#102f42;color:white}main,header div{max-width:1220px;margin:auto;padding:24px}small{letter-spacing:2px;font-weight:700;color:#70d8bf}h1{margin:6px 0;font-size:30px}select{float:right;padding:12px 18px;border-radius:8px;background:white;font:bold 16px system-ui}section{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}article{background:white;padding:20px;border:1px solid #dee6ea;border-radius:12px;overflow:auto}b{display:block;font-size:clamp(17px,1.7vw,24px);margin-top:9px;font-variant-numeric:tabular-nums}h2{font-size:19px;margin:0 0 16px}p{color:#526a78;margin:0 0 12px}#panels{grid-template-columns:1fr 1.1fr;margin:16px 0}table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}td,th{padding:10px 4px;border-top:1px solid #edf1f3}#vendors td:last-child{text-align:right;font-weight:600}i{display:block;height:11px;border-radius:3px;margin:5px 0;background:#108575}i+i{background:#567cb5}span{color:#a34d28}label{display:block;margin-top:10px;font-size:14px} @media(max-width:850px){section{grid-template-columns:1fr 1fr}#panels{grid-template-columns:1fr}article,main{padding:10px}h1{font-size:21px}select{padding:6px}}
+</style>
+<header><div><select id="month" aria-label="Reporting month"></select><small>FINANCE / MONTHLY MIS</small><h1>Operating overview</h1> SAP · Tally · Bank &nbsp; / &nbsp; INR</div></header>
+<main><section id="cards"></section><section id="panels"><article><h2>Revenue and expenses</h2><p style="color:#108575">Revenue &nbsp; / &nbsp; <strong style="color:#567cb5">Expenses</strong></p><div id="bars"></div></article><article><h2>Top vendors by net purchases</h2><table id="vendors"></table></article></section><article><h2 id="heading"></h2><table id="issues"></table></article></main>
+<script>
+const [data,errors]=__DATA__, el=id=>document.getElementById(id), money=n=>n.toLocaleString('en-IN',{style:'currency',currency:'INR'}),month=el('month'),nameOf=m=>new Date(m+'-01T00:00').toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+const peak=Math.max(1,...Object.values(data).flatMap(x=>[x.revenue,x.expenses]));
+for(const [m,x] of Object.entries(data)){
+month.add(new Option(nameOf(m),m));
+el('bars').insertAdjacentHTML('beforeend',`<label>${nameOf(m)} · ${money(x.revenue)} / ${money(x.expenses)}</label><i style="width:${100*x.revenue/peak}%"></i><i style="width:${100*x.expenses/peak}%"></i>`)}
+function table(id,headers,rows){let t=el(id);t.replaceChildren();for(const r of [headers,...rows]){let tr=t.insertRow();for(const v of r){let c=document.createElement(r===headers?'th':'td');c.textContent=v;tr.append(c)}}}
+function draw(){
+let m=month.value,x=data[m];el('cards').innerHTML=Object.entries(x).filter(([k])=>k!='top_5_vendors').map(([k,v])=>`<article>${k[0].toUpperCase()+k.slice(1).replaceAll('_',' ')}<b style="color:${v<0?'#aa4728':'#123549'}">${k.endsWith('count')?v:money(v)}</b></article>`).join('');
+table('vendors',['Vendor','Net amount'],x.top_5_vendors.map(y=>[y.vendor,money(y.net_amount)]));
+let rows=errors.filter(r=>r[0]==m).map(r=>r.slice(1));el('heading').textContent='Exceptions · '+rows.length;table('issues',['Source','Record','Issue','Action'],rows)}
+month.selectedIndex=month.length-1;month.onchange=draw;draw()
+</script></html>
