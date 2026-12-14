@@ -70,6 +70,33 @@ FILES = {
 }
 
 
+def read_opening(path):
+    import json
+
+    if not path.exists():
+        return {}
+    try:
+        opening = json.loads(path.read_text(encoding="utf-8-sig"))
+        if not isinstance(opening, dict):
+            raise ValueError("expected a JSON object")
+        if "as_of" in opening:
+            stamp = opening["as_of"]
+            if datetime.strptime(stamp, "%Y-%m-%d").date().isoformat() != stamp:
+                raise ValueError("expected YYYY-MM-DD")
+        for key in (
+            "bank_statement_opening_balance",
+            "tally_bank_ledger_opening_balance",
+        ):
+            if key in opening:
+                value = str(opening[key])
+                if not value.strip():
+                    raise ValueError("missing " + key)
+                opening[key] = cents(value) / 100
+        return opening
+    except (ValueError, TypeError) as exc:
+        raise ValueError(f"{path.name}: {exc}") from exc
+
+
 def checked(reader, source):
     if reader.fieldnames != HEADERS[source].split(","):
         raise ValueError(f"{FILES[source]}: invalid headers or order")
@@ -96,6 +123,13 @@ def checked(reader, source):
                     if not v[6].strip():
                         raise ValueError("Missing statement balance")
                     cents(v[6])
+            if source == "sap" and cents(v[6]) + cents(v[7]) != cents(v[8]):
+                raise ValueError("Gross Amount must equal Net Amount plus GST Amount")
+            if source in ("sap", "bank"):
+                field = v[9] if source == "sap" else v[1]
+                if field.strip():
+                    fmt = "%d.%m.%Y" if source == "sap" else "%d/%m/%Y"
+                    datetime.strptime(field, "%Y-%m-%d" if field[4:5] == "-" else fmt)
             yield raw
         except ValueError as e:
             raise ValueError(f"{FILES[source]} row {reader.line_num}: {e}") from e

@@ -10,7 +10,7 @@ Matches are unique by both source/ID pairs. Save-time checks reject orphan endpo
 
 ## Audit and recovery
 
-Each run records a fingerprint of the input, policy version, decisions and a compressed snapshot of inputs, links, exceptions and metrics. The current tables are rebuilt transactionally. Duplicate imports add an audit run but no extra current financial records. A rule audit traces standardized fields to a plan, evidence and category index. Archive the database privately with appropriate access and retention controls.
+Each run records a fingerprint of the input, policy version, decisions and a compressed snapshot of inputs, links, exceptions and metrics. SQLite triggers reject direct updates and deletes on history, reviews and policies. They do not protect against database owners changing the schema. Duplicate imports add an audit run but no extra current financial records. A rule audit traces standardized fields to a plan, evidence and category index. Archive the database privately with appropriate access and retention controls.
 
 ## Scaling to 50 clients × one million transactions per month
 

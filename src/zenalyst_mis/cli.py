@@ -10,7 +10,7 @@ from pathlib import Path
 
 from .bridge import bridge
 from .database import archive, save
-from .ingestion import FILES, HEADERS, load
+from .ingestion import FILES, HEADERS, load, read_opening, checked
 from .mis import report
 from .reconciliation import reconcile
 from .rules import compile_rules, standardize, validate
@@ -40,7 +40,7 @@ def merged(folder, previous, work):
                     if reader.fieldnames != headers:
                         raise ValueError("Invalid update header " + name)
                     updates = {}
-                    for row in reader:
+                    for row in checked(reader, source):
                         key = row[
                             {
                                 "sap": "Document No",
@@ -49,7 +49,9 @@ def merged(folder, previous, work):
                             }[source]
                         ]
                         if key in updates and updates[key] != row:
-                            raise ValueError("Conflicting update " + key)
+                            raise ValueError(
+                                f"{name} row {reader.line_num}: conflicting update {key}"
+                            )
                         updates[key] = row
                     rows.update(updates)
             with (target / name).open("w", newline="") as f:
@@ -77,7 +79,7 @@ def build(args, out, prior):
         else args.input
     )
     opening_file = folder / "opening_balances.json"
-    opening = json.loads(opening_file.read_text()) if opening_file.exists() else {}
+    opening = read_opening(opening_file)
     groups = load(folder)
     s, t, b = groups
     rows = s + t + b

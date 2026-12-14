@@ -6,7 +6,7 @@ from ..ingestion import cents
 def periods(s, t, b, opening):
     dates = [x.month for x in t + b]
     start = opening.get("as_of", "")[:7] or min(
-        dates or [x.month for x in s], default=""
+        dates + [x.month for x in s], default=""
     )
     if not start:
         return
@@ -52,7 +52,10 @@ def report(s, t, b, links, settled, opening=None):
             "receivables_outstanding": outstanding(1),
             "payables_outstanding": outstanding(-1),
             "top_5_vendors": [
-                {"vendor": k, "net_amount": v / 100} for k, v in vendors.most_common(5)
+                {"vendor": k, "net_amount": v / 100}
+                for k, v in sorted(
+                    vendors.items(), key=lambda pair: (-pair[1], pair[0])
+                )[:5]
             ],
             "unreconciled_count": len(open_bank),
             "unreconciled_amount": sum(abs(x.amount) for x in open_bank) / 100,

@@ -13,6 +13,10 @@ Run the README commands with the supplied input and bonus folders. The GitHub te
 | Policy | Numbered policy, edited policy, reviewed JSON, provider request mocks, cache reuse, malformed responses, conflicting instructions and multi-flag conditions are covered. |
 | UI | Simulated document tests verify counts, navigation, searching, pagination, drill-down and export generation. CI exercises Chromium and WebKit on synthetic inputs. |
 
+## Month-end and storage checks
+
+Each of the three supplied month ends also matched all nine measures when later transactions were excluded. The verifier compares exported links, exceptions and allocated paise to SQLite and checks cumulative bank adjustments against the book and statement balances. Regression cases cover vendor ties, Indian currency grouping, a December opening invoice settled in January, rejected corrections, repeated imports, protected history and edited exports.
+
 ## What remains unproven
 
 Only July has authoritative answers. The SQL verification checks report consistency against normalized records and stored allocations. It cannot prove that every inferred allocation is economically correct. Monthly bridges can balance even if a transaction is classified incorrectly. Ambiguous groups require a reviewer. Live model responses depend on provider and quota. Treat synthetic tests as a reproducible demonstration, not a prediction of the hidden score.

@@ -89,6 +89,12 @@ def archive(
         db.execute(
             "CREATE TABLE IF NOT EXISTS policies(version TEXT PRIMARY KEY, document TEXT)"
         )
+        # Protect audit rows from accidental SQL edits across rebuilds.
+        for table in ("history", "reviews", "policies"):
+            for action in ("UPDATE", "DELETE"):
+                db.execute(f"""CREATE TRIGGER IF NOT EXISTS lock_{table}_{action}
+                    BEFORE {action} ON {table}
+                    BEGIN SELECT RAISE(ABORT, 'Append-only audit table'); END""")
         db.execute(
             "CREATE TABLE allocations(invoice TEXT REFERENCES sap(id),voucher TEXT REFERENCES tally(id),paise INTEGER CHECK(paise>0),PRIMARY KEY(invoice,voucher))"
         )
